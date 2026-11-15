@@ -5,10 +5,7 @@ import type { TaskValues } from '../forms/task-values';
 import { BuildCard } from './BuildCard';
 import classes from './task.module.css';
 
-/**
- * How many submissions an entrant may send. The card keeps the anchor
- * `tests`, so a link to the old tests card still opens it.
- */
+/** How many submissions an entrant may send. */
 export function SubmissionsCard({
   values,
   limits,
@@ -25,7 +22,7 @@ export function SubmissionsCard({
 }) {
   return (
     <BuildCard
-      id="tests"
+      id="submissions"
       title="Submissions"
       line="How many times each entrant may submit, and how often."
     >

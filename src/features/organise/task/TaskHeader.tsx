@@ -15,7 +15,7 @@ import { taskRequestQuery, type TaskPlace } from '../files/place';
 import { readTask } from '../forms/task-values';
 import type { Values } from '../forms/values';
 import { inputTitle, taskPath, useWorkflowForm } from './build-data';
-import { testRuns } from './scoring-model';
+import { runRows } from './scoring-model';
 import type { TaskSave } from './build-save';
 import { taskPlaceOf } from './places';
 import { publishedLine, savedBy } from './published';
@@ -107,7 +107,7 @@ function readiness(
   // the one a new task starts with (M57).
   const written = state.head_statement_written;
   const declared = form?.problem === null ? form.inputs : null;
-  // Read against the inputs declared, so one only a run gives, in `tests`
+  // Read against the inputs declared, so one only a run gives, in `runs`
   // and not `inputs`, is read as given each run.
   const values = request === null ? null : readTask(request, declared);
   const needed = (declared ?? []).filter((input) => !input.optional);
@@ -145,8 +145,8 @@ function readiness(
     },
     {
       card: 'runs',
-      ok: !under(state, 'tests'),
-      text: under(state, 'tests')
+      ok: !under(state, 'runs'),
+      text: under(state, 'runs')
         ? 'Runs: see the problems below'
         : runs === null
           ? 'Runs'
@@ -268,7 +268,7 @@ export function TaskStanding({
                     task,
                     form.isError ? null : (form.data ?? null),
                     request.data?.request ?? null,
-                    saved === null ? null : testRuns(saved.tests, saved.inputs).length,
+                    saved === null ? null : runRows(saved.runs, saved.inputs).length,
                   ).map((item) => ({
                     key: item.card,
                     ok: item.ok,

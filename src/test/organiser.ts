@@ -119,7 +119,7 @@ export function listAndCreate(path: string, existing: { name: string }[]) {
 export const unchanged: SaveEffect = {
   results_change: false,
   summary: "Nobody's result changes.",
-  runs_again: ['No submission runs again: the tests and how they run are the same.'],
+  runs_again: ['No submission runs again: what runs, and how, is the same.'],
   scores: ['No score changes.'],
   reading: ['Nothing entrants read changes.'],
 };

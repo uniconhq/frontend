@@ -140,11 +140,11 @@ export const TASK_BUILD_CARDS = [
   { key: 'scoring', label: 'Scoring' },
   { key: 'checks', label: 'Checks' },
   { key: 'environment', label: 'Toolchains' },
-  { key: 'tests', label: 'Submissions' },
+  { key: 'submissions', label: 'Submissions' },
   { key: 'statement', label: 'Statement' },
 ] as const;
 
-/** A card on the task's page, opened by its address: `?card=tests`. */
+/** A card on the task's page, opened by its address: `?card=submissions`. */
 export function taskCardPath(
   org: string,
   contest: string,

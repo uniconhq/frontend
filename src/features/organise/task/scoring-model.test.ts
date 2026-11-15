@@ -1,12 +1,12 @@
 import {
-  testRuns,
+  runRows,
   ticksOf,
   withTick,
   inGroup,
   outputColumns,
   type ScoreGroup,
 } from './scoring-model';
-import type { TestsValues } from '../forms/task-values';
+import type { RunsValues } from '../forms/task-values';
 import { describe, expect, it } from 'vitest';
 import { specCatalogue } from '@/test/catalogue';
 import { readLine, type FormulaScope } from '../formula/parse';
@@ -505,7 +505,7 @@ describe('what the forge said of a group or a value', () => {
 });
 
 describe('the columns of a run', () => {
-  it('hold each input the tests fill, a number input a number and a text input text', () => {
+  it('hold each input set for each run, a number input a number and a text input text', () => {
     const columns = columnsOf([]).concat(
       testColumns(
         ['seed', 'name', 'code'],
@@ -531,7 +531,7 @@ const TYPED_TASK = `name: Typed
 workflow: unicon/checked@v1
 inputs:
   code: {entrant: {label: Solution}}
-tests:
+runs:
   - {seed: 1, name: "1"}
   - {seed: 2, name: x}
 scoring:
@@ -598,7 +598,7 @@ it('writes a group’s pick by an entrant’s part as its number', () => {
 workflow: unicon/tour@v1
 inputs:
   route: {entrant: {parts: [{}, {}]}}
-tests:
+runs:
   - {route: 1}
   - {route: 2}
 `);
@@ -613,17 +613,17 @@ tests:
     { admin: false, catalogue },
   );
   expect(doc['scoring']).toMatchObject({ groups: { big: { route: 2 } } });
-  expect(doc['tests']).toEqual([{ route: 1 }, { route: 2 }]);
+  expect(doc['runs']).toEqual([{ route: 1 }, { route: 2 }]);
 });
 
-describe('group ticks on the tests', () => {
-  const tests = (inputs: string[], rows: Record<string, string>[]): TestsValues => ({
+describe('group ticks on the runs', () => {
+  const runs = (inputs: string[], rows: Record<string, string>[]): RunsValues => ({
     inputs,
     rows: rows.map((cells) => ({ cells })),
   });
-  const table = (given: TestsValues) => ({
+  const table = (given: RunsValues) => ({
     inputs: given.inputs,
-    rows: testRuns(given, []),
+    rows: runRows(given, []),
   });
   const none: ScoreGroup = {
     key: 'g',
@@ -632,14 +632,14 @@ describe('group ticks on the tests', () => {
     none: true,
   };
   it('calls the one run every submission makes while no input repeats', () => {
-    expect(testRuns(tests([], []), [])).toEqual([
+    expect(runRows(runs([], []), [])).toEqual([
       { id: '0', title: 'The one run', cells: {} },
     ]);
   });
   it('makes one run a test, named from its files and values', () => {
     expect(
-      testRuns(
-        tests(
+      runRows(
+        runs(
           ['input', 'seed'],
           [
             { input: 'small/1.in', seed: '1' },
@@ -657,20 +657,20 @@ describe('group ticks on the tests', () => {
     const doc = requestOf(`
 inputs:
   route: {entrant: {parts: [{}, {title: Big grid}]}}
-tests:
+runs:
   - {input: a.in, route: 2}
 `);
     const values = readTask(doc, [
       declared('input', 'file'),
       declared('route', 'file'),
     ]);
-    expect(testRuns(values.tests, values.inputs).map((run) => run.title)).toEqual([
+    expect(runRows(values.runs, values.inputs).map((run) => run.title)).toEqual([
       'a.in, Part 2: Big grid',
     ]);
   });
   it('picks by an entrant’s part, by its number', () => {
     const given = table(
-      tests(
+      runs(
         ['input', 'route'],
         [
           { input: 'a.in', route: '1' },
@@ -684,7 +684,7 @@ tests:
   });
   it('keeps a named all-runs group explicit for the saved format', () => {
     const given = table(
-      tests(['input'], [{ input: 'small/1.in' }, { input: 'small/2.in' }]),
+      runs(['input'], [{ input: 'small/1.in' }, { input: 'small/2.in' }]),
     );
     const one = withTick(none, given, 0, true, given.rows);
     const all = withTick(one, given, 1, true, given.rows);
@@ -694,7 +694,7 @@ tests:
   });
   it('keeps equal input values together when the file cannot distinguish rows', () => {
     const given = table(
-      tests(
+      runs(
         ['input', 'answer'],
         [
           { input: '1', answer: 'a' },

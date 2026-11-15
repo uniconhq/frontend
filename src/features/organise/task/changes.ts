@@ -63,7 +63,7 @@ export function changeLines(
       lines.push(`Inputs: ${name}`);
     }
   }
-  if (JSON.stringify(before.tests) !== JSON.stringify(after.tests)) {
+  if (JSON.stringify(before.runs) !== JSON.stringify(after.runs)) {
     lines.push('Runs');
   }
   if (

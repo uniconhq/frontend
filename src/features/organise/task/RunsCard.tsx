@@ -17,8 +17,8 @@ import {
   withoutColumn,
   type InputValues,
   type PartValues,
-  type TestRow,
-  type TestsValues,
+  type RunValues,
+  type RunsValues,
 } from '../forms/task-values';
 import { BuildCard } from './BuildCard';
 import { inputTitle } from './build-data';
@@ -31,21 +31,21 @@ import tableClasses from '@/ui/table.module.css';
 import classes from './task.module.css';
 
 function fieldName(row: number, name: string) {
-  return `test-${String(row)}-${name}`;
+  return `run-${String(row)}-${name}`;
 }
 const FILE = new Set(['file', 'folder']);
 const LINE =
-  'The tests a submission is run on. Each row is one run and what it is given. A submission runs once for every row, and Scoring adds up what the runs give.';
+  'What a submission is run with. Each row is one run and what it is given. A submission runs once for every row, and Scoring adds up what the runs give.';
 type Target = { row: number; input: string };
 type ChooseFile = (target: Target, file: File) => void;
 
-/** The tests, one table of the inputs that change from run to run, with uploads staged by the task’s save. */
+/** The runs, one table of the inputs that change from run to run, with uploads staged by the task’s save. */
 export function RunsCard({
   active,
   place,
   declared,
   inputs,
-  tests,
+  runs,
   staged,
   disabled,
   onChange,
@@ -57,33 +57,33 @@ export function RunsCard({
   declared: readonly DeclaredInput[];
   /** The task's inputs, so an entrant's column picks one of its parts. */
   inputs: readonly InputValues[];
-  tests: TestsValues;
+  runs: RunsValues;
   staged: StagedInput[];
   disabled: boolean;
-  onChange: (tests: TestsValues) => void;
+  onChange: (runs: RunsValues) => void;
   onFile: ChooseFile;
   onDiscard: (path: string) => void;
 }) {
   const [pending, setPending] = useState<File[]>([]);
   const parts = new Map(inParts(inputs).map((input) => [input.id, input.parts]));
-  const fileColumns = tests.inputs.filter(
+  const fileColumns = runs.inputs.filter(
     (id) =>
       !parts.has(id) && FILE.has(declared.find((input) => input.id === id)?.type ?? ''),
   );
-  const pairing = pairRunFiles(pending, tests, fileColumns, [...parts.keys()]);
-  const count = tests.rows.length;
+  const pairing = pairRunFiles(pending, runs, fileColumns, [...parts.keys()]);
+  const count = runs.rows.length;
   const table = (
     <div>
       <div className={tableClasses.scroll}>
         <table
           className={classes.runTable}
           aria-label="Runs"
-          style={{ minWidth: `${String(5.5 + tests.inputs.length * 14)}rem` }}
+          style={{ minWidth: `${String(5.5 + runs.inputs.length * 14)}rem` }}
         >
           <thead>
             <tr>
               <th className={classes.runNumber}>#</th>
-              {tests.inputs.map((id) => {
+              {runs.inputs.map((id) => {
                 const input = declared.find((input) => input.id === id);
                 return (
                   <th key={id}>
@@ -106,7 +106,7 @@ export function RunsCard({
                             size="xs"
                             variant="danger"
                             label={`Remove ${id}`}
-                            onClick={() => onChange(withoutColumn(tests, id))}
+                            onClick={() => onChange(withoutColumn(runs, id))}
                           >
                             Remove
                           </Button>
@@ -120,28 +120,28 @@ export function RunsCard({
             </tr>
           </thead>
           <tbody>
-            {tests.rows.map((test, row) => (
+            {runs.rows.map((entry, row) => (
               <RunsRow
                 key={row}
                 place={place}
                 row={row}
-                test={test}
-                inputs={tests.inputs}
+                entry={entry}
+                inputs={runs.inputs}
                 parts={parts}
                 declared={declared}
                 staged={staged}
                 disabled={disabled}
                 onChange={(next) =>
                   onChange({
-                    ...tests,
-                    rows: tests.rows.map((item, at) => (at === row ? next : item)),
+                    ...runs,
+                    rows: runs.rows.map((item, at) => (at === row ? next : item)),
                   })
                 }
                 onRemove={() => {
-                  Object.values(test.cells).forEach(onDiscard);
+                  Object.values(entry.cells).forEach(onDiscard);
                   onChange({
-                    ...tests,
-                    rows: tests.rows.filter((_, at) => at !== row),
+                    ...runs,
+                    rows: runs.rows.filter((_, at) => at !== row),
                   });
                 }}
                 onFile={onFile}
@@ -157,8 +157,8 @@ export function RunsCard({
             variant="secondary"
             onClick={() =>
               onChange({
-                ...tests,
-                rows: [...tests.rows, emptyRow(tests.inputs, [...parts.keys()])],
+                ...runs,
+                rows: [...runs.rows, emptyRow(runs.inputs, [...parts.keys()])],
               })
             }
           >
@@ -175,10 +175,10 @@ export function RunsCard({
         <BodyText>
           The runs are set here once the workflow can be read, as they give its inputs.
         </BodyText>
-      ) : tests.inputs.length === 0 ? (
+      ) : runs.inputs.length === 0 ? (
         <BodyText>
-          A submission runs once, since nothing changes from run to run. To run it on
-          several tests, set an input to 'You set one for each run' on the Inputs card,
+          A submission runs once, since nothing changes from run to run. To run it
+          several times, set an input to 'You set one for each run' on the Inputs card,
           or give an entrant's input in parts.
         </BodyText>
       ) : (
@@ -215,16 +215,16 @@ export function RunsCard({
                     // The rows come first, their files' cells as they were, and
                     // each file names its cell once it is read.
                     onChange({
-                      ...pairing.tests,
-                      rows: pairing.tests.rows.map((test, row) => ({
+                      ...pairing.runs,
+                      rows: pairing.runs.rows.map((entry, row) => ({
                         cells: {
-                          ...test.cells,
+                          ...entry.cells,
                           ...Object.fromEntries(
                             pairing.pairs
                               .filter((pair) => pair.row === row)
                               .map((pair) => [
                                 pair.input,
-                                tests.rows[row]?.cells[pair.input] ?? '',
+                                runs.rows[row]?.cells[pair.input] ?? '',
                               ]),
                           ),
                         },
@@ -253,7 +253,7 @@ export function RunsCard({
 function RunsRow({
   place,
   row,
-  test,
+  entry,
   inputs,
   parts,
   declared,
@@ -266,25 +266,25 @@ function RunsRow({
 }: {
   place: TaskPlace;
   row: number;
-  test: TestRow;
+  entry: RunValues;
   inputs: readonly string[];
   parts: ReadonlyMap<string, PartValues[]>;
   declared: readonly DeclaredInput[];
   staged: StagedInput[];
   disabled: boolean;
-  onChange: (test: TestRow) => void;
+  onChange: (entry: RunValues) => void;
   onRemove: () => void;
   onFile: ChooseFile;
   onDiscard: (path: string) => void;
 }) {
   const set = (id: string, value: string) =>
-    onChange({ cells: { ...test.cells, [id]: value } });
+    onChange({ cells: { ...entry.cells, [id]: value } });
   return (
     <tr>
       <td>{String(row + 1)}</td>
       {inputs.map((id) => {
         const given = parts.get(id);
-        const value = test.cells[id] ?? '';
+        const value = entry.cells[id] ?? '';
         return (
           <td key={id}>
             <FieldBox name={fieldName(row, id)}>

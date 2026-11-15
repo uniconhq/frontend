@@ -17,8 +17,7 @@ import type { ProblemPath } from '../problem-path';
 
 /**
  * The cards of the task's page a setting is changed on, and its Settings
- * page, which holds its title. `tests` is the Submissions card, which holds
- * the submission rules.
+ * page, which holds its title.
  */
 type TaskCard =
   | 'workflow'
@@ -27,7 +26,7 @@ type TaskCard =
   | 'scoring'
   | 'checks'
   | 'environment'
-  | 'tests'
+  | 'submissions'
   | 'statement'
   | 'settings';
 
@@ -49,7 +48,7 @@ const CARD_LABELS: Record<TaskCard, string> = {
   scoring: 'Scoring',
   checks: 'Checks',
   environment: 'Toolchains',
-  tests: 'Submissions',
+  submissions: 'Submissions',
   statement: 'Statement',
   settings: 'Settings',
 };
@@ -133,7 +132,7 @@ export function taskPlace(
         typeof fourth === 'string' ? fourth : third === undefined ? second : third;
       const named = typeof key === 'string' ? SUBMISSION_FIELDS[key] : undefined;
       return {
-        card: 'tests',
+        card: 'submissions',
         label: named === undefined ? 'Submissions' : `Submissions: ${named[1]}`,
         field: named?.[0] ?? 'max',
         item: null,
@@ -176,7 +175,7 @@ export function taskPlace(
         item: null,
       };
     }
-    case 'tests': {
+    case 'runs': {
       const row = typeof second === 'number' ? second : null;
       const name = typeof third === 'string' ? third : null;
       return {
@@ -185,7 +184,7 @@ export function taskPlace(
           row === null
             ? 'Runs'
             : `Runs, row ${String(row + 1)}${name === null ? '' : `: ${name}`}`,
-        field: row === null || name === null ? null : `test-${String(row)}-${name}`,
+        field: row === null || name === null ? null : `run-${String(row)}-${name}`,
         item: null,
       };
     }

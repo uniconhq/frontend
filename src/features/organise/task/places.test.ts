@@ -4,7 +4,7 @@ import { taskPlace, taskPlaceOf } from './places';
 const TITLES = new Map([
   ['time_limit', 'Time limit'],
   ['checker', 'Checker'],
-  ['tests', 'Tests to run'],
+  ['runs', 'Tests to run'],
 ]);
 const PAGE = '/orgs/acme/contests/spring/tasks/sum';
 
@@ -31,19 +31,15 @@ describe('where a refused setting or file of the task is changed', () => {
     [
       ['submissions', 'rate', 'per'],
       'Submissions: Length of the window',
-      `${PAGE}?card=tests&field=per`,
+      `${PAGE}?card=submissions&field=per`,
     ],
     [
       ['submissions', 'max'],
       'Submissions: Most submissions',
-      `${PAGE}?card=tests&field=max`,
+      `${PAGE}?card=submissions&field=max`,
     ],
-    [
-      ['tests', 1, 'input'],
-      'Runs, row 2: input',
-      `${PAGE}?card=runs&field=test-1-input`,
-    ],
-    [['tests', 1], 'Runs, row 2', `${PAGE}?card=runs`],
+    [['runs', 1, 'input'], 'Runs, row 2: input', `${PAGE}?card=runs&field=run-1-input`],
+    [['runs', 1], 'Runs, row 2', `${PAGE}?card=runs`],
     [
       ['scoring', 'values', 'first_failed', 'of', 0],
       'Scoring: first_failed',

@@ -8,7 +8,7 @@ function task(overrides: Partial<TaskValues> = {}): TaskValues {
     name: 'Sum',
     workflow: 'unicon/classic@v6',
     inputs: [],
-    tests: { inputs: [], rows: [] },
+    runs: { inputs: [], rows: [] },
     scoreGroups: [],
     scoreValues: [],
     show: emptyShow(),
@@ -59,7 +59,7 @@ describe('what a save of the task’s cards changes', () => {
 
   it('says the runs, the scoring, the checks and the submission rules, each once', () => {
     const now = task({
-      tests: { inputs: ['input'], rows: [emptyRow(['input'])] },
+      runs: { inputs: ['input'], rows: [emptyRow(['input'])] },
       show: withMoment(emptyShow(), 'values', 'score', 'always', true),
       checks: [],
       max: '10',

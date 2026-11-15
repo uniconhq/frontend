@@ -1,4 +1,4 @@
-import { emptyRow, type TestsValues } from '../forms/task-values';
+import { emptyRow, type RunsValues } from '../forms/task-values';
 
 function stemOf(path: string) {
   const dot = path.lastIndexOf('.');
@@ -14,13 +14,13 @@ function stemOf(path: string) {
  */
 export function pairRunFiles(
   files: File[],
-  tests: TestsValues,
+  runs: RunsValues,
   columns: readonly string[],
   parted: readonly string[] = [],
 ) {
   const endings = new Map(
     columns.map((input) => {
-      const sample = tests.rows
+      const sample = runs.rows
         .map((row) => row.cells[input] ?? '')
         .find((value) => stemOf(value).ending !== '');
       return [
@@ -35,9 +35,9 @@ export function pairRunFiles(
       ];
     }),
   );
-  const next: TestsValues = {
-    ...tests,
-    rows: tests.rows.map((row) => ({ cells: { ...row.cells } })),
+  const next: RunsValues = {
+    ...runs,
+    rows: runs.rows.map((row) => ({ cells: { ...row.cells } })),
   };
   const pairs: { file: File; row: number; input: string }[] = [];
   const problems: string[] = [];
@@ -54,28 +54,28 @@ export function pairRunFiles(
       problems.push(`No column matches ${file.name}.`);
       continue;
     }
-    let row = next.rows.findIndex((test) =>
+    let row = next.rows.findIndex((entry) =>
       columns.some((id) => {
-        const value = test.cells[id] ?? '';
+        const value = entry.cells[id] ?? '';
         return value !== '' && stemOf(value).stem === stem;
       }),
     );
     if (row < 0)
-      row = next.rows.findIndex((test) => columns.every((id) => !test.cells[id]));
+      row = next.rows.findIndex((entry) => columns.every((id) => !entry.cells[id]));
     if (row < 0) {
       row = next.rows.length;
-      next.rows.push(emptyRow(tests.inputs, parted));
+      next.rows.push(emptyRow(runs.inputs, parted));
     }
-    const test = next.rows[row];
-    if (test === undefined) throw new Error('A paired run row must exist.');
+    const entry = next.rows[row];
+    if (entry === undefined) throw new Error('A paired run row must exist.');
     const cell = `${String(row)}:${input}`;
     if (assigned.has(cell)) {
       problems.push(`Two files fill the same cell: ${file.name}.`);
       continue;
     }
     assigned.add(cell);
-    next.rows[row] = { cells: { ...test.cells, [input]: path } };
+    next.rows[row] = { cells: { ...entry.cells, [input]: path } };
     pairs.push({ file, row, input });
   }
-  return { tests: next, pairs, problems };
+  return { runs: next, pairs, problems };
 }

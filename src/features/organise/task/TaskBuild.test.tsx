@@ -257,9 +257,9 @@ function written(body: SaveRequest | undefined): Record<string, unknown> {
 async function openTask() {
   renderApp('/orgs/acme/contests/spring/tasks/sum');
   const inputs = await screen.findByRole('region', { name: 'Inputs' });
-  const tests = screen.getByRole('region', { name: 'Submissions' });
+  const submissions = screen.getByRole('region', { name: 'Submissions' });
   const workflow = screen.getByRole('region', { name: 'Workflow' });
-  return { inputs, tests, workflow };
+  return { inputs, submissions, workflow };
 }
 
 /** The task opened by its manager, its checker stored as checker/checker.cpp. */
@@ -353,9 +353,9 @@ describe('the cards that build a task', { timeout: 30_000 }, () => {
   it('builds the inputs from the workflow, each by its title, and saves what changed in one save', async () => {
     const { sent } = taskBackend({ form: CHECKED });
     asManager();
-    const { inputs, tests } = await openTask();
+    const { inputs, submissions } = await openTask();
 
-    expect(within(tests).getByLabelText('Most submissions')).toBeDisabled();
+    expect(within(submissions).getByLabelText('Most submissions')).toBeDisabled();
     expect(fieldIn(inputs, 'Time limit (seconds)', /^Time limit/)).toHaveValue('2');
     expect(
       within(inputs).getByRole('button', { name: 'About Time limit (seconds)' }),
@@ -833,7 +833,7 @@ workflow: unicon/checked@v1
 inputs:
   submission: entrant
   time_limit: 2
-tests:
+runs:
   - {checker: checker/a.cpp, greeting: hi}
   - {checker: checker/b.cpp, greeting: yo}
 `,
@@ -854,7 +854,7 @@ tests:
     );
     await save();
 
-    expect(written(await waitForSave(sent))['tests']).toEqual([
+    expect(written(await waitForSave(sent))['runs']).toEqual([
       { greeting: 'hi' },
       { greeting: 'yo' },
     ]);
@@ -868,7 +868,7 @@ workflow: unicon/checked@v1
 inputs:
   submission: entrant
   time_limit: 2
-tests:
+runs:
   - {input: tests/1.in, answer: tests/1.ans, greeting: hi}
 `,
     });
@@ -882,7 +882,7 @@ tests:
     expect(within(runs).queryByRole('button', { name: /^Remove (?!row )/ })).toBeNull();
     await save();
 
-    expect(written(await waitForSave(sent))['tests']).toEqual([{ greeting: 'hi' }]);
+    expect(written(await waitForSave(sent))['runs']).toEqual([{ greeting: 'hi' }]);
   });
 
   it('removes an input’s key when its value is cleared, and one the workflow does not have', async () => {
@@ -917,7 +917,7 @@ tests:
 
   it('asks for a workflow, with why, when the saved one cannot be read, and saves the inputs as they are', async () => {
     const { sent } = taskBackend();
-    const { inputs, tests } = await openTask();
+    const { inputs, submissions } = await openTask();
 
     expect(within(inputs).getByText('Choose a workflow.')).toBeVisible();
     expect(
@@ -926,7 +926,7 @@ tests:
     expect(within(inputs).queryAllByRole('textbox')).toHaveLength(0);
     expect(within(inputs).queryAllByRole('group')).toHaveLength(0);
 
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
     await save();
     expect(written(await waitForSave(sent))['inputs']).toEqual({
       submission: { entrant: { label: 'Your solution', max_size: '1MB' } },
@@ -946,11 +946,11 @@ inputs:
   checker: checker/checker.cpp
   time_limit: 2
   token: {secret: judge-token}
-tests:
+runs:
   - {answer: tests/1.ans, greeting: hi}
 `,
     });
-    const { inputs, tests, workflow } = await openTask();
+    const { inputs, submissions, workflow } = await openTask();
     const runs = screen.getByRole('region', { name: 'Runs' });
 
     await userEvent.click(
@@ -979,7 +979,7 @@ tests:
     );
     expect(await within(inputs).findByText('Choose a workflow.')).toBeVisible();
 
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
     await save();
     const saved = written(await waitForSave(sent));
     expect(saved['workflow']).toBe('unicon/checked@v1');
@@ -989,7 +989,7 @@ tests:
       time_limit: 2,
       token: { secret: 'judge-token' },
     });
-    expect(saved['tests']).toEqual([{ answer: 'tests/1.ans', greeting: 'hi' }]);
+    expect(saved['runs']).toEqual([{ answer: 'tests/1.ans', greeting: 'hi' }]);
   });
 
   it('asks for a workflow, with why, when the task names none, and shows its inputs once one is chosen', async () => {
@@ -1047,11 +1047,11 @@ tests:
       answer: () =>
         HttpResponse.json({ version: '5e6f', errors: draftTask.errors, held_back: [] }),
     });
-    const { tests } = await openTask();
+    const { submissions } = await openTask();
 
-    fill(within(tests).getByLabelText('Most submissions'), '20');
-    fill(within(tests).getByLabelText('Submissions in a window'), '2');
-    fill(within(tests).getByLabelText('Length of the window (seconds)'), '60');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Submissions in a window'), '2');
+    fill(within(submissions).getByLabelText('Length of the window (seconds)'), '60');
     await save();
 
     const outcome = (await screen.findByText(/Saved as a draft/))
@@ -1074,9 +1074,9 @@ tests:
           held_back: [],
         }),
     });
-    const { tests } = await openTask();
+    const { submissions } = await openTask();
 
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
     await save();
     await screen.findByText(/Saved as a draft/);
     const toolchains = screen.getByRole('region', { name: 'Toolchains' });
@@ -1096,10 +1096,10 @@ tests:
   it('refuses the save, rather than merging, when someone else saved the settings first', async () => {
     const theirs = TASK.replace('time_limit: 2', 'time_limit: 5');
     const { sent } = taskBackend({ conflictWith: theirs, form: CHECKED });
-    const { inputs, tests } = await openTask();
+    const { inputs, submissions } = await openTask();
 
     fill(fieldIn(inputs, 'Time limit (seconds)', /^Time limit/), '3');
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
     await save();
 
     expect(
@@ -1117,10 +1117,10 @@ describe('the cards while the task is being changed', { timeout: 30_000 }, () =>
 
   it('keep what was changed, and do not spin, when the tab comes back, and meet someone else’s save at the save', async () => {
     const { sent, elsewhere } = taskBackend({ form: CHECKED });
-    const { inputs, tests } = await openTask();
+    const { inputs, submissions } = await openTask();
     openStream();
     fill(fieldIn(inputs, 'Time limit (seconds)', /^Time limit/), '3');
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
 
     // Someone else saves the task meanwhile, and a submission is graded.
     elsewhere({
@@ -1154,9 +1154,9 @@ describe('reloading at a conflict', { timeout: 30_000 }, () => {
   it('drops my changes and shows the settings as they are now', async () => {
     const theirs = TASK.replace('time_limit: 2', 'time_limit: 5');
     taskBackend({ conflictWith: theirs, form: CHECKED });
-    const { tests } = await openTask();
+    const { submissions } = await openTask();
 
-    fill(within(tests).getByLabelText('Most submissions'), '20');
+    fill(within(submissions).getByLabelText('Most submissions'), '20');
     await save();
     await userEvent.click(
       await screen.findByRole('button', { name: 'Reload the file' }),
@@ -1409,7 +1409,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
         time_limit: 2,
         memory_limit: 256,
       },
-      tests: [
+      runs: [
         { input: '1.in', answer: '1.ans' },
         { input: '2.in', answer: '2.ans' },
       ],
@@ -1461,7 +1461,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
 
   it('clears a discarded upload when a run cell’s file is removed', async () => {
     taskBackend({
-      content: 'name: Tests\nworkflow: unicon/classic@v6\ntests:\n  - {input: ""}\n',
+      content: 'name: Tests\nworkflow: unicon/classic@v6\nruns:\n  - {input: ""}\n',
       form: runForm('unicon/classic@v6', [declared('input', 'file')]),
     });
     await openTask();
@@ -1500,7 +1500,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
     await waitFor(() => expect(within(runs).getAllByText('New')).toHaveLength(2));
     await save();
     expect(written(sent[0])).toMatchObject({
-      tests: [{ input: '1.in', answer: '1.ans' }],
+      runs: [{ input: '1.in', answer: '1.ans' }],
     });
     expect(sent[0]?.changes.map((change) => change.path)).toEqual(
       expect.arrayContaining(['1.in', '1.ans']),
@@ -1559,7 +1559,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
           },
         },
       },
-      tests: [
+      runs: [
         { input: '1.in', route: 1 },
         { input: '2.in', route: 2 },
       ],
@@ -1572,7 +1572,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
 workflow: unicon/tour@v1
 inputs:
   route: {entrant: {parts: [{title: A}, {title: B}, {title: C}]}}
-tests:
+runs:
   - {input: 1.in, route: 1}
   - {input: 2.in, route: 2}
   - {input: 3.in, route: 3}
@@ -1595,7 +1595,7 @@ checks:
 
     expect(written(sent[0])).toMatchObject({
       inputs: { route: { entrant: { parts: [{ title: 'A' }, { title: 'C' }] } } },
-      tests: [
+      runs: [
         { input: '1.in', route: 1 },
         { input: '2.in' },
         { input: '3.in', route: 2 },
@@ -1611,7 +1611,7 @@ checks:
 workflow: unicon/tour@v1
 inputs:
   route: {entrant: {parts: [{title: A}, {title: B}]}}
-tests:
+runs:
   - {input: 1.in, route: 1}
   - {input: 2.in, route: 2}
 scoring:
@@ -1644,7 +1644,7 @@ workflow: unicon/tour@v1
 inputs:
   best: 1200
   route: {entrant: {parts: [{title: Small grid}, {title: Big grid, max_size: 50MB}]}}
-tests:
+runs:
   - {input: parts/1.in, route: 1}
   - {input: parts/2.in, route: 2}
 `,
@@ -1659,12 +1659,16 @@ tests:
           errors: [
             { path: ['inputs', 'best'], message: 'Not a number.' },
             {
-              path: ['tests', 1, 'route'],
+              path: ['runs', 1, 'route'],
               message: "Give the number of one of route's parts, 1 to 2.",
             },
-            { path: ['tests', 1], message: 'This test is the same as test 1.' },
             {
-              path: ['tests', 0, 'input'],
+              path: ['runs', 1],
+              message:
+                'This run is the same as run 1, so the two would share a key. List each run once.',
+            },
+            {
+              path: ['runs', 0, 'input'],
               message: 'There is no such file.',
             },
           ],
@@ -1682,10 +1686,12 @@ tests:
     expect(errors).toHaveTextContent(
       "Runs, row 2: route: Give the number of one of route's parts, 1 to 2.",
     );
-    expect(errors).toHaveTextContent('Runs, row 2: This test is the same as test 1.');
+    expect(errors).toHaveTextContent(
+      'Runs, row 2: This run is the same as run 1, so the two would share a key. List each run once.',
+    );
     expect(errors).toHaveTextContent('Runs, row 1: input: There is no such file.');
-    expect(document.querySelector('[data-field="test-0-input"]')).not.toBeNull();
-    expect(document.querySelector('[data-field="test-1-route"]')).not.toBeNull();
+    expect(document.querySelector('[data-field="run-0-input"]')).not.toBeNull();
+    expect(document.querySelector('[data-field="run-1-route"]')).not.toBeNull();
     expect(document.querySelector('[data-field="best"]')).not.toBeNull();
   });
 });
@@ -1694,7 +1700,7 @@ const ISLANDS = `name: Islands
 workflow: unicon/classic@v6
 inputs:
   code: {entrant: {label: Solution}}
-tests:
+runs:
   - {input: sample.in}
 `;
 
@@ -1842,7 +1848,7 @@ workflow: unicon/classic@v6
 inputs:
   code: {entrant: {label: Solution}}
   input: sample.in
-tests:
+runs:
   - {seed: 1}
   - {seed: 2}
 `,
@@ -2270,13 +2276,13 @@ tests:
     });
   });
 
-  it('reads each input the tests fill as a column of its run, a number or text as declared', async () => {
+  it('reads each input set for each run as a column of its run, a number or text as declared', async () => {
     const { sent } = taskBackend({
       content: `name: Seeds
 workflow: unicon/classic@v6
 inputs:
   code: {entrant: {label: Solution}}
-tests:
+runs:
   - {seed: 1, name: small}
   - {seed: 2, name: big}
 scoring:

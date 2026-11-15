@@ -398,7 +398,7 @@ async function stubOrganiserApi(page: Page) {
           { path: 'task.yaml', kind: 'file', size: 120, upload: null },
           { path: 'tests', kind: 'directory', size: null, upload: null },
         ],
-        tests: [{ path: 'tests/main', kind: 'directory', size: null, upload: null }],
+        runs: [{ path: 'tests/main', kind: 'directory', size: null, upload: null }],
         'tests/main': [
           { path: 'tests/main/1', kind: 'directory', size: null, upload: null },
         ],
@@ -466,9 +466,7 @@ async function stubOrganiserApi(page: Page) {
           effect: {
             results_change: false,
             summary: "Nobody's result changes.",
-            runs_again: [
-              'No submission runs again: the tests and how they run are the same.',
-            ],
+            runs_again: ['No submission runs again: what runs, and how, is the same.'],
             scores: ['No score changes.'],
             reading: ['The statement changes.'],
           },
@@ -669,7 +667,7 @@ test('an organiser ticks the named runs of a group and keeps its shown runs on r
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf(`tests:
+    ...requestOf(`runs:
   - {input: samples/1.in}
   - {input: small/1.in}
 scoring:
@@ -727,7 +725,7 @@ test('the result flow goes to a value’s only formula and reads its shown setti
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf(`tests:
+    ...requestOf(`runs:
   - {input: sample.in}
 scoring:
   groups: {samples: {input: sample.in}}
@@ -767,7 +765,7 @@ test('the Runs card pairs files and lines up its cells', async ({ page }) => {
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf('tests:\n  - {input: "", answer: ""}\n'),
+    ...requestOf('runs:\n  - {input: "", answer: ""}\n'),
   };
   await page.route(
     /\/api\/v1\/orgs\/acme\/contests\/spring\/tasks\/sum\/files\/1\.(in|ans)$/,
@@ -893,7 +891,7 @@ test('long run paths and report titles stay within the page and their Result row
   state.orgMade = true;
   const path = `tests/${'z'.repeat(240)}/1.in`;
   state.taskRequest = requestOf(
-    `name: Islands\nworkflow: unicon/classic@v6\ntests:\n  - {input: ${path}}\nscoring:\n  groups: {samples: {input: ${path}}}\n`,
+    `name: Islands\nworkflow: unicon/classic@v6\nruns:\n  - {input: ${path}}\nscoring:\n  groups: {samples: {input: ${path}}}\n`,
   );
   const outputs = Array.from({ length: 12 }, (_, index) => ({
     name: `out_${index}`,
@@ -984,7 +982,7 @@ test('Islands explains formula shapes and inserts a tile without offering its ow
   state.taskRequest = {
     ...state.taskRequest,
     name: 'Islands',
-    ...requestOf(`tests:
+    ...requestOf(`runs:
   - {input: small/1.in}
   - {input: small/2.in}
   - {input: small/3.in}

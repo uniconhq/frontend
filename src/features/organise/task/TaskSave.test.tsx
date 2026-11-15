@@ -167,7 +167,7 @@ describe('saving a task file', () => {
       .parentElement as HTMLElement;
     expect(outcome).toHaveTextContent("Nobody's result changes.");
     expect(linesOf(outcome, 'Runs again')).toEqual([
-      'No submission runs again: the tests and how they run are the same.',
+      'No submission runs again: what runs, and how, is the same.',
     ]);
     expect(linesOf(outcome, 'Scores')).toEqual(['No score changes.']);
     expect(outcome).not.toHaveTextContent('does not change how the task grades');

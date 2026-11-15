@@ -56,7 +56,7 @@ import {
   scopeOf,
   showTroublesOf,
   testColumns,
-  testRuns,
+  runRows,
   troublesOf,
   valueTree,
   withLine,
@@ -136,7 +136,7 @@ export function ScoringCard({
   const catalogue = blocks.data ?? null;
   const ref = parseUse(values.workflow.trim());
   // The task's repeated inputs, so the box says which outputs are given once.
-  const repeatedNames = values.tests.inputs;
+  const repeatedNames = values.runs.inputs;
   const outputTypes = useQuery({
     ...boxOptions(ref ?? { owner: '', name: '', version: '' }, repeatedNames),
     enabled: ref !== null,
@@ -159,18 +159,18 @@ export function ScoringCard({
     [workflowRequest, textOutputs],
   );
   const columns = useMemo(() => columnsOf(outputs), [outputs]);
-  // A formula also reads each input the tests fill, as a column of its run.
+  // A formula also reads each input set for each run, as a column of its run.
   const repeated = useMemo(
-    () => testColumns(values.tests.inputs, values.inputs),
-    [values.tests.inputs, values.inputs],
+    () => testColumns(values.runs.inputs, values.inputs),
+    [values.runs.inputs, values.inputs],
   );
   const readable = useMemo(() => [...columns, ...repeated], [columns, repeated]);
   const rows = useMemo(
-    () => testRuns(values.tests, values.inputs),
-    [values.tests, values.inputs],
+    () => runRows(values.runs, values.inputs),
+    [values.runs, values.inputs],
   );
-  // What a run gives that the table above does not show: each input the
-  // tests fill, or every column while there is no run.
+  // What a run gives that the table above does not show: each input set
+  // for each run, or every column while there is no run.
   const also = rows.length === 0 ? readable : repeated;
   const [moment, setMoment] = useState<Moment>('always');
   const preview = useShowPreview(place, values.show, moment);
@@ -366,7 +366,7 @@ export function ScoringCard({
         <Groups
           marked={chosen?.startsWith('g:') ? chosen.slice(2) : null}
           runs={rows}
-          inputs={values.tests.inputs}
+          inputs={values.runs.inputs}
           groups={values.scoreGroups}
           troubles={troubles}
           disabled={disabled}
@@ -663,7 +663,7 @@ function Groups({
 }: {
   marked: string | null;
   runs: RunRow[];
-  /** The inputs the tests give. */
+  /** The inputs set for each run. */
   inputs: readonly string[];
   groups: ScoreGroup[];
   troubles: Map<string, string>;

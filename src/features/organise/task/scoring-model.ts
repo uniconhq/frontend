@@ -14,8 +14,8 @@ import {
 import type {
   InputValues,
   PartValues,
-  TestRow,
-  TestsValues,
+  RunValues,
+  RunsValues,
 } from '../forms/task-values';
 import { FIRST_NOT_PASSED } from '@/ui/scored/scored-text';
 import { isUnder } from '../problem-path';
@@ -128,11 +128,11 @@ export type Column = {
   kind: 'number' | 'text';
 };
 
-/** One run the groups pick among: one test, in the tests' order. */
+/** One run the groups pick among, in the order of `runs`. */
 export type RunRow = {
   id: string;
   title: string;
-  /** Each input the test gives, an entrant's by its part's number. */
+  /** Each input the run gives, an entrant's by its part's number. */
   cells: Record<string, string>;
 };
 
@@ -164,7 +164,7 @@ function asTree(value: unknown): Tree | null {
 /**
  * A value typed into a field as the input `input` declares it: a number, a
  * boolean or text. With the type not known, whatever the text reads as. A
- * group's `pick` names a test's value, which for an entrant's input given
+ * group's `pick` names a run's value, which for an entrant's input given
  * in parts is its part's number.
  */
 export type Typed = (input: string, text: string, pick?: boolean) => unknown;
@@ -647,13 +647,13 @@ function checksOf(
 /** What the one run a submission makes is called, while no input repeats. */
 export const ONE_RUN = 'The one run';
 
-/** The runs the tests make, one for each row, or the one run while no input repeats. */
-export function testRuns(tests: TestsValues, inputs: readonly InputValues[]): RunRow[] {
-  if (tests.inputs.length === 0) return [{ id: '0', title: ONE_RUN, cells: {} }];
+/** The runs, one for each row, or the one run while no input repeats. */
+export function runRows(runs: RunsValues, inputs: readonly InputValues[]): RunRow[] {
+  if (runs.inputs.length === 0) return [{ id: '0', title: ONE_RUN, cells: {} }];
   const parts = new Map(inParts(inputs).map((input) => [input.id, input.parts]));
-  return tests.rows.map((row, index) => ({
+  return runs.rows.map((row, index) => ({
     id: String(index),
-    title: runName(row, tests.inputs, parts),
+    title: runName(row, runs.inputs, parts),
     cells: row.cells,
   }));
 }
@@ -664,9 +664,9 @@ export function partName(number: number, part: PartValues | undefined): string {
   return `Part ${String(number)}${title === '' ? '' : `: ${title}`}`;
 }
 
-/** A test's files, values and parts in input order. */
+/** A run's files, values and parts in input order. */
 function runName(
-  row: TestRow,
+  row: RunValues,
   inputs: readonly string[],
   parts: ReadonlyMap<string, PartValues[]>,
 ): string {
@@ -681,7 +681,7 @@ function runName(
   return cells.join(', ') || 'No files or values yet';
 }
 
-/** The tests' inputs and the runs they make. */
+/** The inputs set for each run and the runs they make. */
 export type TableRuns = { inputs: readonly string[]; rows: RunRow[] };
 
 /** Whether each of the table's rows is in the group. */
@@ -806,7 +806,7 @@ export function outputColumns(file: unknown, textValues: readonly string[]): Col
 }
 
 /**
- * Each input the tests fill, the task's or the entrant's in parts, as a
+ * Each input set for each run, the task's or the entrant's in parts, as a
  * column of every run, as the forge's binder makes it: a number input a
  * number, a text input text. An input of another type is a column no
  * formula reads, so it is left out; one whose type is not known yet is

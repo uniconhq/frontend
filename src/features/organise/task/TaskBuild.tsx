@@ -152,7 +152,7 @@ function BuildForm({
     setValues((before) => ({
       ...before,
       inputs: read.inputs,
-      tests: read.tests,
+      runs: read.runs,
     }));
   }
   if (declared !== null && typedFor !== picked) {
@@ -182,7 +182,7 @@ function BuildForm({
       const gone =
         picked === saved
           ? []
-          : before.tests.inputs.filter(
+          : before.runs.inputs.filter(
               (id) =>
                 !declared.inputs.some((found) => found.id === id) ||
                 unparted.some((input) => input.id === id),
@@ -190,7 +190,7 @@ function BuildForm({
       return {
         ...before,
         inputs,
-        tests: picked === saved ? read.tests : gone.reduce(withoutColumn, before.tests),
+        runs: picked === saved ? read.runs : gone.reduce(withoutColumn, before.runs),
         scoreGroups: gone.reduce(
           (groups, id) => groupsWithoutPart(groups, id),
           before.scoreGroups,
@@ -224,18 +224,18 @@ function BuildForm({
             }
           : input,
       );
-      const cleared = withoutColumn(before.tests, id);
+      const cleared = withoutColumn(before.runs, id);
       return {
         ...before,
         inputs,
-        tests: give === 'per-run' ? withColumn(cleared, id) : cleared,
+        runs: give === 'per-run' ? withColumn(cleared, id) : cleared,
         scoreGroups: groupsWithoutPart(before.scoreGroups, id),
         checks: checksWithoutPart(before.checks, id),
       };
     });
   /**
    * An entrant's parts, `removed` the number of one taken out. Given in parts,
-   * the input is a column of the tests, every row first naming part 1.
+   * the input is a column of the runs, every row first naming part 1.
    */
   const setParts = (id: string, parts: PartValues[], removed?: number) =>
     setValues((before) => ({
@@ -243,14 +243,14 @@ function BuildForm({
       inputs: before.inputs.map((input) =>
         input.id === id ? { ...input, parts } : input,
       ),
-      tests:
+      runs:
         parts.length === 0
-          ? withoutColumn(before.tests, id)
-          : !before.tests.inputs.includes(id)
-            ? withColumn(before.tests, id, '1')
+          ? withoutColumn(before.runs, id)
+          : !before.runs.inputs.includes(id)
+            ? withColumn(before.runs, id, '1')
             : removed === undefined
-              ? before.tests
-              : withoutPart(before.tests, id, removed),
+              ? before.runs
+              : withoutPart(before.runs, id, removed),
       // Groups and checks name parts by number too, so they move with them.
       scoreGroups:
         parts.length === 0
@@ -450,9 +450,9 @@ function BuildForm({
         staged={inputFiles}
         declared={declared?.inputs ?? []}
         inputs={values.inputs}
-        tests={values.tests}
+        runs={values.runs}
         disabled={disabled || pendingFiles > 0}
-        onChange={(tests) => set({ tests })}
+        onChange={(runs) => set({ runs })}
         onDiscard={(path) =>
           setInputFiles((before) => before.filter((file) => file.value !== path))
         }
@@ -461,7 +461,7 @@ function BuildForm({
           const path = file.name;
           const was = path;
           stageFile(
-            stageRunFile(place, file, values.tests.rows[row]?.cells[id] ?? '')
+            stageRunFile(place, file, values.runs.rows[row]?.cells[id] ?? '')
               .then((change) => {
                 setInputFiles((before) => [
                   ...before.filter((each) => each.id !== change.id),
@@ -472,10 +472,10 @@ function BuildForm({
                 ]);
                 setValues((before) => ({
                   ...before,
-                  tests: {
-                    ...before.tests,
-                    rows: before.tests.rows.map((test, at) =>
-                      at === row ? { cells: { ...test.cells, [id]: path } } : test,
+                  runs: {
+                    ...before.runs,
+                    rows: before.runs.rows.map((entry, at) =>
+                      at === row ? { cells: { ...entry.cells, [id]: path } } : entry,
                     ),
                   },
                 }));
@@ -574,7 +574,7 @@ function BuildForm({
   );
 }
 
-/** What the last save came back with: its answer, or the test files that moved. */
+/** What the last save came back with: its answer, or the files that moved. */
 function SaveAnswer({
   place,
   saving,
