@@ -3,7 +3,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import type { DraftRuns } from '@/api/types';
 import { repeatOf, type AxisValues, type InputValues } from '../forms/task-values';
-import { taskPath, type TaskPlace } from './build-data';
+import { taskPath } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { draftRunRows, type DraftRunRows } from './scoring-model';
 
 const TASK = '/api/v1/orgs/{org}/contests/{contest}/tasks/{task}';

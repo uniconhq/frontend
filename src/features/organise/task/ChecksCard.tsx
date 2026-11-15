@@ -18,7 +18,8 @@ import {
   type CheckDraft,
 } from './scoring-model';
 import { useDraftRuns } from './draft-runs';
-import { inputTitle, type TaskPlace } from './build-data';
+import { inputTitle } from './build-data';
+import type { TaskPlace } from '../files/place';
 import classes from './task.module.css';
 
 const VERDICTS = [

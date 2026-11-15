@@ -14,7 +14,7 @@ import {
   publicationList,
   publishedTask,
   repoFiles,
-  settingsOf,
+  taskRequestOf,
   standingList,
   taskState,
   published,
@@ -132,11 +132,11 @@ describe('the task page', () => {
     const afterRemoval: string[] = [];
     let removed = false;
     server.use(
-      // The contest page reads each task's settings and tree, and this one
+      // The contest page reads each task's request and tree, and this one
       // is still in the contest these handlers serve.
       http.get(`${TASK_API}*`, ({ request }) => {
         const path = new URL(request.url).pathname;
-        const ofContest = ['/settings', '/tree'].some((end) => path.endsWith(end));
+        const ofContest = ['/request', '/tree'].some((end) => path.endsWith(end));
         if (removed && !ofContest) afterRemoval.push(path);
       }),
       signedIn,
@@ -283,7 +283,7 @@ describe('the task page', () => {
           graded: false,
           inputs: [],
           yanked: null,
-          text_values: null,
+          text_values: [],
           limits: { max: 50, count: 1, per: 30 },
         } satisfies WorkflowForm),
       ),
@@ -442,9 +442,9 @@ describe('what the task has, under its name', { timeout: 20_000 }, () => {
   it('needs no value for an input only the task’s runs give', async () => {
     readyBackend();
     server.use(
-      http.get(`${TASK_API}/settings`, () =>
+      http.get(`${TASK_API}/request`, () =>
         HttpResponse.json(
-          settingsOf({
+          taskRequestOf({
             name: 'sum',
             workflow: 'unicon/classic@v6',
             repeat: [{ inputs: ['time_limit'], tuples: [[1], [2]] }],
@@ -617,7 +617,7 @@ describe("the task's publications", () => {
     expect(newest).toHaveTextContent('grades the same as the one before');
     expect(oldest).toHaveTextContent('Publication 1');
     expect(oldest).toHaveTextContent('changed how submissions are graded');
-    expect(within(list).getByText('plans/default.json added')).toBeVisible();
+    expect(within(list).getByText('grade.yml added')).toBeVisible();
   });
 
   it('says so when there are none yet', async () => {

@@ -56,7 +56,7 @@ function Steps({ workflow }: { workflow: string }) {
           {(list) => (
             <VersionGraph
               {...parts}
-              values={read.values ?? {}}
+              request={read.request}
               primitives={list}
               bar={(tools) => <Group gap="xs">{tools}</Group>}
             />

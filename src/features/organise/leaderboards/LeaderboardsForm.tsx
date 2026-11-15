@@ -22,7 +22,7 @@ import { BLOCKS_UNLOADED, type Catalogue } from '../formula/catalogue';
 import { FieldBox } from '../contest/ContestFile';
 import { useOpenedField } from '../contest/opened';
 import { viewFilePath } from '../contest/places';
-import { settingsQuery } from '../files/place';
+import { taskRequestQuery } from '../files/place';
 import type { ValuesFormProps } from '../forms/ValuesForm';
 import { LeaveGuard } from '@/ui/LeaveGuard';
 import { PageLink } from '@/ui/PageLink';
@@ -78,10 +78,10 @@ const WAYS = [
 ];
 
 /**
- * What each task gives a leaderboard, the values its settings name, and
+ * What each task gives a leaderboard, the values its request names, and
  * which of them give text, from its workflow form; null until every one has
  * been read, so no formula is called unknown meanwhile. A task whose
- * settings cannot be read, or whose form does not say which values give
+ * request cannot be read, or whose form does not say which values give
  * text, is null: its values are not known, so what a formula reads of it is
  * not checked here, as the forge does not check a task it cannot resolve.
  */
@@ -90,9 +90,9 @@ function useTaskGives(
   contest: string,
   tasks: readonly string[],
 ): { values: TaskGives; titles: Record<string, string> } | null {
-  const settings = useQueries({
+  const requests = useQueries({
     queries: tasks.map((task) => ({
-      ...settingsQuery({ kind: 'task', org, contest, task }),
+      ...taskRequestQuery({ kind: 'task', org, contest, task }),
       retry: false,
     })),
   });
@@ -107,29 +107,29 @@ function useTaskGives(
       retry: false,
     })),
   });
-  const pending = [...settings, ...forms].some((query) => query.isPending);
+  const pending = [...requests, ...forms].some((query) => query.isPending);
   const stamp = JSON.stringify([
-    settings.map((read) => read.data?.values ?? null),
+    requests.map((read) => read.data?.request ?? null),
     forms.map((form) => form.data?.text_values ?? null),
   ]);
   return useMemo(() => {
     if (pending) return null;
     const values = Object.fromEntries(
       tasks.map((task, index) => {
-        const read = settings[index]?.data;
+        const read = requests[index]?.data;
         const text = forms[index]?.data?.text_values;
-        if (read === undefined || text == null) return [task, null];
-        return [task, givenValues(read.values, new Set(text))];
+        if (read === undefined || text === undefined) return [task, null];
+        return [task, givenValues(read.request, new Set(text))];
       }),
     );
     const titles = Object.fromEntries(
       tasks.map((task, index) => {
-        const read = settings[index]?.data?.values;
+        const read = requests[index]?.data?.request;
         return [task, textOf(read?.['name']) || task];
       }),
     );
     return { values, titles };
-    // `stamp` is the settings and the forms. Each list is a new array every render.
+    // `stamp` is the requests and the forms. Each list is a new array every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, stamp, tasks]);
 }
@@ -336,7 +336,7 @@ function BoardsForm({
       {blocks.isError && <BodyText>{BLOCKS_UNLOADED}</BodyText>}
       {unread.length > 0 && (
         <BodyText tone="secondary">
-          {`The settings of ${unread.join(', ')} could not be read, so what a leaderboard reads of ${unread.length === 1 ? 'it' : 'them'} is not checked here.`}
+          {`The requests of ${unread.join(', ')} could not be read, so what a leaderboard reads of ${unread.length === 1 ? 'it' : 'them'} is not checked here.`}
         </BodyText>
       )}
       {draft.boards.map((board) => (

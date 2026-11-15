@@ -83,10 +83,10 @@ export const CONTEST_SECTIONS = [
 
 /**
  * A task's sections for running it, each a page of its own. What builds the
- * task (its workflow, inputs, runs, scoring and checks, and statement) is on the
- * task's own page, as the cards `TASK_BUILD_CARDS` lists, each file it holds
- * changed on the card it belongs to; its Settings page holds its title, its
- * settings as they are stored and, for its admins, every file to read (M51).
+ * task (its workflow, inputs, runs, scoring, checks, toolchains and
+ * statement) is on the task's own page, as the cards `TASK_BUILD_CARDS`
+ * lists, each file it holds changed on the card it belongs to; its Settings
+ * page holds its title and, for its admins, every file to read (M51).
  */
 export const TASK_SECTIONS = [
   {
@@ -139,6 +139,7 @@ export const TASK_BUILD_CARDS = [
   { key: 'runs', label: 'Runs' },
   { key: 'scoring', label: 'Scoring' },
   { key: 'checks', label: 'Checks' },
+  { key: 'environment', label: 'Toolchains' },
   { key: 'tests', label: 'Submissions' },
   { key: 'statement', label: 'Statement' },
 ] as const;

@@ -25,8 +25,9 @@ import {
 import { FieldBox } from '../contest/ContestFile';
 import type { BoxOutput } from '@/api/types';
 import type { TaskValues, AxisValues } from '../forms/task-values';
+import { namedTwice } from '../forms/values';
 import { BuildCard, CardPart } from './BuildCard';
-import type { TaskPlace } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { CardGraph } from '../flow/CardGraph';
 import {
   TASK_PALETTE,
@@ -105,7 +106,7 @@ export function ScoringCard({
   place,
   values,
   titles,
-  workflowValues,
+  workflowRequest,
   workflowRead,
   graded,
   disabled,
@@ -119,7 +120,7 @@ export function ScoringCard({
   /** Each input's title from the workflow, by its name. */
   titles: ReadonlyMap<string, string>;
   /** The workflow's values, so the runs' columns are its outputs. */
-  workflowValues: unknown;
+  workflowRequest: unknown;
   /** Until it reads, a formula is not checked, so no output is called unknown. */
   workflowRead: WorkflowRead;
   /** A graded submission exists, so what is shown always has been seen. */
@@ -156,8 +157,8 @@ export function ScoringCard({
     [outputTypes.data],
   );
   const outputs = useMemo(
-    () => outputColumns(workflowValues, textOutputs),
-    [workflowValues, textOutputs],
+    () => outputColumns(workflowRequest, textOutputs),
+    [workflowRequest, textOutputs],
   );
   const columns = useMemo(() => columnsOf(outputs), [outputs]);
   // A formula also reads each input an axis fills, as a column of its run.
@@ -223,6 +224,16 @@ export function ScoringCard({
   }, [catalogue, scope, values.scoreValues]);
   const troubles = troublesOf(values.scoreGroups, values.scoreValues, errors);
   const blocked = [
+    ...namedTwice(
+      values.scoreGroups.map((group) => group.name),
+      (name) => `Two groups are called “${name}”. Give each its own name.`,
+      'Two groups have no name.',
+    ),
+    ...namedTwice(
+      values.scoreValues.map((value) => value.name),
+      (name) => `Two values are called “${name}”. Give each its own name.`,
+      'Two values have no name.',
+    ),
     ...values.scoreValues.flatMap((value) => {
       const reading = readings[value.key];
       if (reading === undefined) return [];

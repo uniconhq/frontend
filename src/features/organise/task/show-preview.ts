@@ -5,7 +5,8 @@ import { $api, queryView, type QueryView } from '@/api/query';
 import { toApiError } from '@/api/problem';
 import type { ShowPreview as Preview, ShowPreviewRequest } from '@/api/types';
 import { useSettled } from '@/lib/use-settled';
-import { taskPath, type TaskPlace } from './build-data';
+import { taskPath } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { showLists, type Moment, type Show } from './scoring-model';
 
 const TASK = '/api/v1/orgs/{org}/contests/{contest}/tasks/{task}';

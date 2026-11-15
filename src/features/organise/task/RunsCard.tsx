@@ -20,7 +20,8 @@ import {
   type TupleValues,
 } from '../forms/task-values';
 import { BuildCard } from './BuildCard';
-import { inputTitle, type TaskPlace } from './build-data';
+import { inputTitle } from './build-data';
+import type { TaskPlace } from '../files/place';
 import type { StagedInput } from './input-files';
 import { useNamed } from './named-file';
 import { runName } from './scoring-model';

@@ -73,6 +73,12 @@ describe('where a refused setting or file of the task is changed', () => {
       'Checks: check 1',
       `${PAGE}?card=checks&field=check-0`,
     ],
+    [['environment'], 'Toolchains', `${PAGE}?card=environment`],
+    [
+      ['environment', 'python', 'version'],
+      'Toolchains: python',
+      `${PAGE}?card=environment&field=toolchain-python`,
+    ],
     [['statement.md'], 'Statement', `${PAGE}?card=statement`],
     // A setting's own files, under its folder (M51).
     [['checker/checker.py'], 'Inputs: Checker', `${PAGE}?card=inputs&field=checker`],

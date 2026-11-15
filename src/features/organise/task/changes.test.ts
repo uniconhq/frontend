@@ -13,6 +13,7 @@ function task(overrides: Partial<TaskValues> = {}): TaskValues {
     scoreValues: [],
     show: emptyShow(),
     checks: [],
+    toolchains: [],
     max: '',
     rateCount: '',
     ratePer: '',

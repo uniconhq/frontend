@@ -39,7 +39,6 @@ import {
 } from '@/test/workflow-editor';
 import { fileContent, treeEntry } from '@/test/organiser';
 import { INPUTS_SHOWN_KEY } from './inputs-shown';
-import { DRAFT_FILE } from './words';
 
 type Values = Record<string, unknown>;
 
@@ -76,9 +75,6 @@ describe('the workflow editor', () => {
     expect(screen.getByRole('group', { name: 'Step check' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Input submission' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Outputs' })).toBeInTheDocument();
-    // The draft is values: no YAML of it to show.
-    expect(screen.queryByLabelText(DRAFT_FILE)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'View YAML' })).toBeNull();
   });
 
   it('opens the drawer below the bar, so Save and the bar stay in reach', async () => {
@@ -386,7 +382,6 @@ describe('the workflow editor', () => {
       workflowItem({
         owner,
         name,
-        visibility: owner === 'kenny' ? 'private' : 'public',
         versions,
         editable: owner === 'kenny',
         yanked:
@@ -419,7 +414,7 @@ describe('the workflow editor', () => {
       name: 'kenny/inner@v2',
     });
     expect(inner).toHaveTextContent('needs source · gives program');
-    expect(inner).toHaveTextContent('Private · v2');
+    expect(inner).toHaveTextContent('v2');
     expect(within(workflows).getAllByRole('button')).toHaveLength(3);
     expect(
       within(workflows).queryByRole('button', { name: 'kenny/inner@v1' }),
@@ -685,37 +680,6 @@ describe('the workflow editor', () => {
     await user.clear(unit);
     await user.type(unit, '{Enter}');
     expect((await savedValues(user)).inputs).toMatchObject({ data: 'file' });
-  });
-
-  it('gives a port text with an input’s value written in', async () => {
-    const { user } = openEditor({
-      draft: CLASSIC.replace(
-        '  time_limit: number\n',
-        '  time_limit: number\n  episodes: number\n',
-      ),
-    });
-
-    const panel = await openStep(user, 'run');
-    await user.selectOptions(
-      within(panel).getByRole('combobox', { name: 'args (optional)' }),
-      'A fixed value',
-    );
-    await user.type(
-      within(panel).getByRole('textbox', { name: 'Value of args' }),
-      '--episodes ',
-    );
-    await user.click(
-      within(panel).getByRole('button', { name: 'Write a value into args' }),
-    );
-    await user.click(
-      within(await openMenu('Write a value into args')).getByRole('menuitem', {
-        name: 'episodes from the inputs',
-      }),
-    );
-
-    expect(withOf(await savedValues(user), 'run').args).toBe(
-      '--episodes ${{ inputs.episodes }}',
-    );
   });
 
   it('wires a port given a whole reference in its field, and shows what the check says of it', async () => {
@@ -988,46 +952,6 @@ describe('the workflow editor', () => {
     await openStep(user, 'run');
     const step = await stepBox('run');
     expect(within(step).getByText(/outcome from check, not drawn/)).toBeInTheDocument();
-  });
-
-  it('fixes a draft that cannot be read as text, and draws it once a save reads', async () => {
-    const { user, backend } = openEditor({ draft: 'steps: [\n' });
-
-    const mend = await screen.findByLabelText('Fix the draft', {
-      selector: 'section',
-    });
-    expect(mend).toHaveTextContent(
-      'This draft cannot be drawn, because its file cannot be read',
-    );
-    expect(screen.queryByText(/Nothing to fix/)).toBeNull();
-    expect(
-      document.querySelector('section[aria-label="Add to the workflow"]'),
-    ).toBeNull();
-    const field = within(mend).getByRole('textbox', { name: DRAFT_FILE });
-    expect(field).toHaveValue('steps: [\n');
-    await user.clear(field);
-    await user.paste('steps: {\n');
-    await user.click(barButton('Save'));
-    await waitFor(() => expect(backend.state.saves).toHaveLength(1));
-    expect(backend.state.saves[0]).toEqual({ content: 'steps: {\n', token: 'token-1' });
-    // Still unreadable: the server's new reason is shown.
-    expect(
-      screen.getByLabelText('Fix the draft', { selector: 'section' }),
-    ).toBeInTheDocument();
-
-    await user.clear(field);
-    await user.paste('inputs: {input: file}\nsteps: []\n');
-    await user.click(barButton('Save'));
-    await waitFor(() => expect(backend.state.saves).toHaveLength(2));
-    expect(backend.state.saves[1]).toEqual({
-      content: 'inputs: {input: file}\nsteps: []\n',
-      token: 'token-2',
-    });
-    expect(await findPart('section', 'Add to the workflow')).toBeInTheDocument();
-    expect(
-      screen.queryByLabelText('Fix the draft', { selector: 'section' }),
-    ).toBeNull();
-    expect(await findPart('[role="group"]', 'Input input')).toBeInTheDocument();
   });
 
   it('asks before leaving a draft with changes not saved', async () => {
@@ -1394,12 +1318,11 @@ describe('the drawer', () => {
   it('opens a neighbour that is a workflow box in this one’s place', async () => {
     const { user } = openInner([
       '  - {id: build, use: kenny/inner@v1}',
-      '  - {id: again, use: kenny/inner@v1, with: {source: "a ${{ steps.build.program }}"}}',
+      '  - {id: again, use: kenny/inner@v1, with: {source: "${{ steps.build.program }}"}}',
     ]);
 
     await stepBox('build');
     await user.click(await screen.findByRole('button', { name: 'Open build' }));
-    // A value written into text reads the step as a wire does.
     const fed = await screen.findByRole('region', { name: 'What it feeds' });
     await user.click(within(fed).getByRole('button', { name: /^again/ }));
     const crumbs = screen.getByRole('navigation', { name: 'Inside the workflow' });
@@ -1704,7 +1627,7 @@ describe('wiring workflow files', () => {
           reads.push(path);
           return HttpResponse.json(
             path === ''
-              ? [savedEntry('workflow.yaml'), savedEntry('checker', 'directory')]
+              ? [savedEntry('values.yaml'), savedEntry('checker', 'directory')]
               : [savedEntry('checker/checker.cpp'), savedEntry('checker/program.yaml')],
           );
         }),
@@ -1723,7 +1646,6 @@ describe('wiring workflow files', () => {
         name: /^the workflow’s checker\/program.yaml/,
       }),
     ).not.toHaveAttribute('data-disabled', 'true');
-    expect(within(menu).queryByRole('menuitem', { name: /workflow.yaml/ })).toBeNull();
     await user.click(folder);
     expect(
       await screen.findByRole('group', { name: 'Workflow file checker/' }),
@@ -1770,18 +1692,16 @@ outputs:
         ),
         http.put(`${WORKFLOW_API}/draft`, async ({ request }) => {
           const body = (await request.json()) as {
-            values: Values;
+            request: Values;
             token: string;
             changes: SaveChange[];
           };
           backend.state.saves.push(body);
-          backend.state.values = body.values;
+          backend.state.values = body.request;
           backend.state.token = 'saved';
           changes = body.changes;
           return HttpResponse.json({
-            values: body.values,
-            unreadable: null,
-            content: null,
+            request: body.request,
             token: 'saved',
             revision: 'checker-files',
           });
@@ -1821,7 +1741,7 @@ outputs:
     ).toHaveTextContent('Read by check');
     await user.click(barButton('Save'));
     await waitFor(() => expect(barButton('Save')).toBeDisabled());
-    expect(withOf(backend.state.values ?? {}, 'check')).toMatchObject({
+    expect(withOf(backend.state.values, 'check')).toMatchObject({
       source: '${{ workflow.checker/ }}',
       manifest: '${{ workflow.checker/program.yaml }}',
     });
@@ -1866,18 +1786,16 @@ outputs:
         ),
         http.put(`${WORKFLOW_API}/draft`, async ({ request }) => {
           const body = (await request.json()) as {
-            values: Values;
+            request: Values;
             changes: SaveChange[];
           };
           expect(body.changes).toEqual([
             { path: 'data.in', token: 'file-token', encoding: 'utf-8', remove: true },
           ]);
           removed = true;
-          sent = body.values;
+          sent = body.request;
           return HttpResponse.json({
-            values: body.values,
-            unreadable: null,
-            content: null,
+            request: body.request,
             token: 'saved',
             revision: 'removed-file',
           });

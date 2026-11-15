@@ -8,14 +8,15 @@ import { formatSize } from '@/lib/size';
 import { ErrorBlock } from '@/ui/feedback/ErrorBlock';
 import { PageSkeleton } from '@/ui/feedback/PageSkeleton';
 import { FilesMerge, type MovedFile } from '../files/FilesMerge';
-import { staleAfterWrite } from '../files/place';
+import { staleAfterWrite, taskRequestQuery, type TaskPlace } from '../files/place';
+import { useOwnRead } from '../forms/settings-hooks';
 import { definitionErrorsOf } from '../files/refusals';
 import { SaveOutcome } from '../files/SaveOutcome';
-import { useOwnSettings } from '../forms/settings-hooks';
 import {
   emptyTuple,
   heldTheOtherWay,
   readTask,
+  toolchainProblems,
   withoutInput,
   writeTask,
   type Give,
@@ -31,7 +32,6 @@ import {
   useWorkflowForm,
   useWorkflowVersion,
   type Declared,
-  type TaskPlace,
 } from './build-data';
 import type { TaskSave } from './build-save';
 import { changeLines } from './changes';
@@ -49,20 +49,17 @@ import { RunsCard } from './RunsCard';
 import { ChecksCard, type CheckFiles } from './ChecksCard';
 import { ScoringCard, type WorkflowRead } from './ScoringCard';
 import { SubmissionsCard } from './SubmissionsCard';
+import { ToolchainsCard } from './ToolchainsCard';
 import { WorkflowCard } from './WorkflowCard';
-import { BodyText } from '@/ui/BodyText';
-import { PageLink } from '@/ui/PageLink';
 import { Stack } from '@/ui/layout';
-import { taskSectionPath } from '@/lib/sections';
-import shared from '../organise.module.css';
 
 /** The workflow's inputs as the cards type them, for the workflow chosen. */
 function inputsFor(
-  settings: Values,
+  request: Values,
   declared: Declared,
   keepUndeclared: boolean,
 ): InputValues[] {
-  const inputs = readTask(settings, declared.inputs).values.inputs;
+  const inputs = readTask(request, declared.inputs).inputs;
   return keepUndeclared
     ? inputs
     : inputs.filter((input) => declared.inputs.some((found) => found.id === input.id));
@@ -78,9 +75,9 @@ function movedLabel(path: string, titles: ReadonlyMap<string, string>): string {
 }
 
 /**
- * The cards that build the task, from its settings and its workflow, with
- * the one save bar they share. Built afresh from the settings each time
- * they are saved, so a save never runs on what was read before.
+ * The cards that build the task, from its request and its workflow, with
+ * the one save bar they share. Built afresh from the request each time it
+ * is saved, so a save never runs on what was read before.
  */
 function BuildForm({
   place,
@@ -93,9 +90,9 @@ function BuildForm({
   onDirty,
 }: {
   place: TaskPlace;
-  /** The settings' values as read, at `token`. */
+  /** The request as read, at `token`. */
   stored: Values;
-  token: string | null;
+  token: string;
   form: WorkflowForm | null;
   saving: TaskSave;
   admin: boolean;
@@ -105,7 +102,7 @@ function BuildForm({
   const saved = form?.workflow ?? null;
   const savedReadable = form !== null && form.problem === null && saved !== null;
   const [read] = useState(() => readTask(stored, savedReadable ? form.inputs : null));
-  const [values, setValues] = useState<TaskValues>(read.values);
+  const [values, setValues] = useState<TaskValues>(read);
   const draftRuns = useDraftRuns(place, values.axes, values.inputs).runs;
   const queryClient = useQueryClient();
   const [inputFiles, setInputFiles] = useState<StagedInput[]>([]);
@@ -120,10 +117,13 @@ function BuildForm({
   const version = queryView(
     useWorkflowVersion(refParts(picked) === null ? null : picked),
   );
-  const workflowValues = version.state === 'ready' ? version.data.values : undefined;
+  const workflowRequest = version.state === 'ready' ? version.data.request : undefined;
   // The saved workflow is as the backend reads it, which says when it cannot
-  // be used; another one chosen is read from its own file.
-  const fromVersion = useMemo(() => declaredOf(workflowValues), [workflowValues]);
+  // be used; another one chosen is read from its own request.
+  const fromVersion = useMemo(
+    () => (workflowRequest === undefined ? null : declaredOf(workflowRequest)),
+    [workflowRequest],
+  );
   const declared = useMemo((): Declared | null => {
     if (picked !== saved) return fromVersion;
     return savedReadable ? { inputs: form.inputs } : null;
@@ -137,19 +137,19 @@ function BuildForm({
   );
 
   // Another workflow chosen, its inputs come in its own types, and those it
-  // does not have go; back to the saved one, the settings' own come back.
+  // does not have go; back to the saved one, the request's own come back.
   const [typedFor, setTypedFor] = useState(picked);
   // A file chosen for a setting stays while the new one still takes that
   // input as the same kind, a file or a folder, the setting naming it; else
   // it goes with the input.
-  // Back to a saved workflow that cannot be read, the settings come back as read.
+  // Back to a saved workflow that cannot be read, the request comes back as read.
   if (declared === null && picked === saved && typedFor !== picked) {
     setTypedFor(picked);
     if (inputFiles.length > 0) setInputFiles([]);
     setValues((before) => ({
       ...before,
-      inputs: read.values.inputs,
-      axes: read.values.axes,
+      inputs: read.inputs,
+      axes: read.axes,
     }));
   }
   if (declared !== null && typedFor !== picked) {
@@ -167,10 +167,10 @@ function BuildForm({
         return change === undefined ? input : { ...input, value: change.value };
       }),
       // The runs' columns too: those the workflow chosen has no input for go,
-      // and back to the saved one, the settings' own come back.
+      // and back to the saved one, the request's own come back.
       axes:
         picked === saved
-          ? read.values.axes
+          ? read.axes
           : before.axes.map((axis) =>
               axis.inputs
                 .filter((id) => !declared.inputs.some((found) => found.id === id))
@@ -282,7 +282,7 @@ function BuildForm({
 
   // A setting given a new file is one change, said once.
   const lines = changeLines(
-    read.values,
+    read,
     values,
     titles,
     inputFiles.map((change) => change.id),
@@ -332,12 +332,13 @@ function BuildForm({
         : undefined,
     ]),
     ...(savedReadable ? scoreProblems : []),
+    ...toolchainProblems(values.toolchains),
     pendingFiles > 0 ? 'A chosen file is still being read.' : undefined,
   ].filter((problem): problem is string => problem !== undefined);
   const workflowRead: WorkflowRead =
-    refParts(picked) === null || version.state === 'error' || workflowValues === null
+    refParts(picked) === null || version.state === 'error'
       ? 'failed'
-      : workflowValues === undefined
+      : workflowRequest === undefined
         ? 'loading'
         : 'ready';
   // What the forge said of the last save, a draft's problems or a refusal's,
@@ -354,17 +355,13 @@ function BuildForm({
   const blocks = $api.useQuery('get', '/api/v1/blocks');
   const save = () => {
     const fresh = copyOf(stored);
-    writeTask(fresh, read.values, values, {
-      admin,
-      unreadable: read.unreadable,
-      catalogue: blocks.data ?? null,
-    });
+    writeTask(fresh, read, values, { admin, catalogue: blocks.data ?? null });
     setSent({ values, inputFiles });
     void saving.save({
-      settings:
+      request:
         JSON.stringify(fresh) === JSON.stringify(stored)
           ? null
-          : { values: fresh, token },
+          : { request: fresh, token },
       planned: inputFiles.flatMap((change) => change.planned),
     });
   };
@@ -373,13 +370,6 @@ function BuildForm({
 
   return (
     <Stack gap="lg">
-      {read.unreadable.length > 0 && (
-        <Unread
-          place={place}
-          reason={`The cards cannot read ${read.unreadable.join(', ')}.`}
-          line="The cards leave that part as it is."
-        />
-      )}
       <WorkflowCard
         saved={saved}
         newer={form?.newer ?? null}
@@ -471,7 +461,7 @@ function BuildForm({
             place={place}
             values={values}
             titles={titles}
-            workflowValues={workflowValues ?? null}
+            workflowRequest={workflowRequest ?? null}
             workflowRead={workflowRead}
             graded={form?.graded === true}
             disabled={disabled}
@@ -503,6 +493,12 @@ function BuildForm({
           />
         </>
       )}
+      <ToolchainsCard
+        toolchains={values.toolchains}
+        errors={fieldErrors}
+        disabled={disabled}
+        onChange={set}
+      />
       <SubmissionsCard
         values={values}
         limits={form?.limits ?? null}
@@ -520,7 +516,7 @@ function BuildForm({
         asking={asking}
         onSave={save}
         onDiscard={() => {
-          setValues(read.values);
+          setValues(read);
           setInputFiles([]);
           saving.forget();
         }}
@@ -535,7 +531,7 @@ function BuildForm({
             titles={titles}
             onDiscard={() => {
               // My changes go, and the cards read the task as it is now.
-              setValues(read.values);
+              setValues(read);
               setInputFiles([]);
               saving.drop();
               for (const queryKey of staleAfterWrite(place)) {
@@ -599,41 +595,10 @@ function SaveAnswer({
 }
 
 /**
- * That the task's settings do not read, or hold a part the cards cannot, and
- * where an admin mends them as text: the settings as stored, in Settings.
- */
-function Unread({
-  place,
-  reason,
-  line,
-}: {
-  place: TaskPlace;
-  reason: string;
-  line: string;
-}) {
-  return (
-    <div className={shared.panel} role="alert">
-      <BodyText>
-        The task’s settings cannot be read: {reason} {line}
-      </BodyText>
-      <BodyText tone="secondary">
-        Fix them as text in{' '}
-        <PageLink
-          to={taskSectionPath(place.org, place.contest, place.task, 'settings')}
-        >
-          Settings
-        </PageLink>
-        . The cards come back once the settings can be read.
-      </BodyText>
-    </div>
-  );
-}
-
-/**
- * The task's build cards, once its settings and its workflow's form are
- * read: Workflow, Inputs, Runs, Scoring, Checks and Submissions, and their
- * one save bar; Scoring and Checks only once a saved workflow reads.
- * Settings that do not read say why.
+ * The task's build cards, once its request and its workflow's form are
+ * read: Workflow, Inputs, Runs, Scoring, Checks, Toolchains and
+ * Submissions, and their one save bar; Scoring and Checks only once a saved
+ * workflow reads.
  */
 export function TaskBuild({
   place,
@@ -649,36 +614,26 @@ export function TaskBuild({
   /** Whether the cards hold changes not saved, as they change. */
   onDirty: (dirty: boolean) => void;
 }) {
-  const settings = useOwnSettings(place);
+  const request = useOwnRead(taskRequestQuery(place));
   const workflowForm = useWorkflowForm(place, true);
-  if (settings.isPending || workflowForm.isPending) {
+  if (request.isPending || workflowForm.isPending) {
     return <PageSkeleton rows={8} />;
   }
-  if (settings.data === undefined) {
+  if (request.data === undefined) {
     return (
       <ErrorBlock
-        error={toApiError(settings.error)}
-        onRetry={() => void settings.refetch()}
-      />
-    );
-  }
-  const { values } = settings.data;
-  if (values === null) {
-    return (
-      <Unread
-        place={place}
-        reason={settings.data.unreadable ?? 'The file does not hold named settings.'}
-        line="So the cards that build the task cannot show them."
+        error={toApiError(request.error)}
+        onRetry={() => void request.refetch()}
       />
     );
   }
   const form = formOf(workflowForm);
   return (
     <BuildForm
-      key={`${settings.data.token ?? ''} ${JSON.stringify(form)}`}
+      key={`${request.data.token} ${JSON.stringify(form)}`}
       place={place}
-      stored={values}
-      token={settings.data.token}
+      stored={request.data.request}
+      token={request.data.token}
       form={form}
       saving={saving}
       admin={admin}

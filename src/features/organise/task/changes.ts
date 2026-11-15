@@ -74,6 +74,9 @@ export function changeLines(
   if (JSON.stringify(before.checks) !== JSON.stringify(after.checks)) {
     lines.push('Checks');
   }
+  if (JSON.stringify(before.toolchains) !== JSON.stringify(after.toolchains)) {
+    lines.push('Toolchains');
+  }
   if (
     before.max !== after.max ||
     before.rateCount !== after.rateCount ||

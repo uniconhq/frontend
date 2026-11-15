@@ -1,7 +1,7 @@
 import { specCatalogue } from '../src/test/catalogue';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
-import { contestFileOf, contestValuesOf, settingsOf } from './settings';
+import { contestFileOf, contestValuesOf, settingsOf, taskRequestOf } from './settings';
 
 type Schemas = components['schemas'];
 
@@ -248,13 +248,10 @@ test('a column’s flow shows its task and its picked column, and its tray uses 
       summary: {text: hello}
       recent: {block: latest, from: {results: sum}}
 `;
-  await page.route('**/tasks/sum/settings', (route) =>
+  await page.route('**/tasks/sum/request', (route) =>
     json(
       route,
-      settingsOf(
-        { name: 'Sum', scoring: { values: [{ name: 'points', formula: 1 }] } },
-        't',
-      ),
+      taskRequestOf({ name: 'Sum', scoring: { values: { points: 1 } } }, 't'),
     ),
   );
   await page.route('**/tasks/sum/workflow-form', (route) =>

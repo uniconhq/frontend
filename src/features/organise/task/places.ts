@@ -9,7 +9,7 @@ import type { ProblemPath } from '../problem-path';
 /**
  * Where on the task's pages each of its settings and files is changed, so a
  * save refused for one names it in words and opens it. A refusal names a
- * setting by its keys in the task's settings file (`["inputs", "time_limit"]`)
+ * setting by its keys in the task's request (`["inputs", "time_limit"]`)
  * or a file by its path (`["checker/checker.py"]`); that place is turned here
  * into the card, the field and the item it belongs to, and the words for
  * them: "Inputs: Time limit".
@@ -26,6 +26,7 @@ type TaskCard =
   | 'runs'
   | 'scoring'
   | 'checks'
+  | 'environment'
   | 'tests'
   | 'statement'
   | 'settings';
@@ -47,6 +48,7 @@ const CARD_LABELS: Record<TaskCard, string> = {
   runs: 'Runs',
   scoring: 'Scoring',
   checks: 'Checks',
+  environment: 'Toolchains',
   tests: 'Submissions',
   statement: 'Statement',
   settings: 'Settings',
@@ -99,7 +101,6 @@ export function taskPlace(
     if (top === 'statement.md' || top.startsWith('public/')) {
       return { card: 'statement', label: 'Statement', field: null, item: null };
     }
-    if (top === 'task.yaml') return wholePlace(message);
     const input = inputOfFile(top, titles);
     if (input !== null) {
       return {
@@ -156,6 +157,15 @@ export function taskPlace(
         };
       }
       return { card: 'scoring', label: 'Scoring', field: null, item: null };
+    }
+    case 'environment': {
+      const language = typeof second === 'string' ? second : null;
+      return {
+        card: 'environment',
+        label: language === null ? 'Toolchains' : `Toolchains: ${language}`,
+        field: language === null ? null : `toolchain-${language}`,
+        item: null,
+      };
     }
     case 'checks': {
       const index = typeof second === 'number' ? second : 0;

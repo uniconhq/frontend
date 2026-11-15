@@ -11,11 +11,11 @@ import { taskCardPath, taskSectionPath } from '@/lib/sections';
 import { formatDateTime } from '@/lib/time';
 import { DefinitionErrors } from '../DefinitionErrors';
 import { TaskInContest } from '../contest/TaskEntry';
-import { settingsQuery } from '../files/place';
+import { taskRequestQuery, type TaskPlace } from '../files/place';
 import { readTask } from '../forms/task-values';
 import { useDraftRuns } from './draft-runs';
 import type { Values } from '../forms/values';
-import { inputTitle, taskPath, useWorkflowForm, type TaskPlace } from './build-data';
+import { inputTitle, taskPath, useWorkflowForm } from './build-data';
 import type { TaskSave } from './build-save';
 import { taskPlaceOf } from './places';
 import { publishedLine, savedBy } from './published';
@@ -91,16 +91,16 @@ const under = (state: TaskState, top: string) =>
  * missing, in the order its cards build it: its statement, its workflow, its
  * inputs and its runs (M11).
  */
-/** The saved settings as the cards read them. */
-function savedTask(form: WorkflowForm | null, settings: Values | null) {
+/** The saved request as the cards read it. */
+function savedTask(form: WorkflowForm | null, request: Values | null) {
   const declared = form?.problem === null ? form.inputs : null;
-  return settings === null ? null : readTask(settings, declared).values;
+  return request === null ? null : readTask(request, declared);
 }
 
 function readiness(
   state: TaskState,
   form: WorkflowForm | null,
-  settings: Values | null,
+  request: Values | null,
   runs: number | null,
 ): Item[] {
   // The forge says whether the statement saved is written: not blank, and not
@@ -109,7 +109,7 @@ function readiness(
   const declared = form?.problem === null ? form.inputs : null;
   // Read against the inputs declared, so one only a run gives, in `repeat`
   // and not `inputs`, is read as given each run.
-  const values = settings === null ? null : readTask(settings, declared).values;
+  const values = request === null ? null : readTask(request, declared);
   const needed = (declared ?? []).filter((input) => !input.optional);
   // An input the entrant gives, or one each run gives, needs no value here.
   const missing = needed.find((input) => {
@@ -246,10 +246,10 @@ export function TaskStanding({
   const state = queryView($api.useQuery('get', TASK, { params: { path } }));
   const history = $api.useQuery('get', `${TASK}/history`, { params: { path } });
   const form = useWorkflowForm(place);
-  const settings = useQuery({ ...settingsQuery(place), retry: false });
+  const request = useQuery({ ...taskRequestQuery(place), retry: false });
   const saved = savedTask(
     form.isError ? null : (form.data ?? null),
-    settings.data?.values ?? null,
+    request.data?.request ?? null,
   );
   const runs = useDraftRuns(place, saved?.axes ?? [], saved?.inputs ?? []).runs;
   const changes: FileChange[] | undefined = history.data;
@@ -262,13 +262,13 @@ export function TaskStanding({
           <div className={classes.standing} aria-label="Where the task stands">
             <StatusBox>
               {/* Only once both are read, so it never says what they lack meanwhile. */}
-              {!form.isPending && !settings.isPending && (
+              {!form.isPending && !request.isPending && (
                 <Checklist
                   label="What the task has"
                   checks={readiness(
                     task,
                     form.isError ? null : (form.data ?? null),
-                    settings.data?.values ?? null,
+                    request.data?.request ?? null,
                     runs?.count ?? null,
                   ).map((item) => ({
                     key: item.card,

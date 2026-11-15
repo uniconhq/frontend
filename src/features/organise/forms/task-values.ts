@@ -1,6 +1,7 @@
 import type { DeclaredInput } from '@/api/types';
 import {
   isRecord,
+  namedTwice,
   numberValue,
   scalarOf,
   textAt,
@@ -12,6 +13,7 @@ import type { Catalogue } from '../formula/catalogue';
 import { textValues } from '../formula/gives';
 import {
   axisColumns,
+  freshKey,
   readScoring,
   writeScoring,
   type CheckDraft,
@@ -21,7 +23,7 @@ import {
 } from '../task/scoring-model';
 
 /**
- * `task.yaml`'s values as the form's fields. Every field is text, so an empty
+ * The task's request as the form's fields. Every field is text, so an empty
  * one is "not set". The form writes only what changed from what it read.
  *
  * The workflow's declarations, when they can be read, say which inputs there
@@ -46,9 +48,20 @@ export type TaskValues = {
   /** What entrants are shown of the result, and when. */
   show: Show;
   checks: CheckDraft[];
+  /** `environment`: each language's toolchain and packages. */
+  toolchains: ToolchainValues[];
   max: string;
   rateCount: string;
   ratePer: string;
+};
+
+/** One language of `environment`, its lists one entry a line. */
+export type ToolchainValues = {
+  key: string;
+  language: string;
+  version: string;
+  conda: string;
+  packages: string;
 };
 
 /** Who fills an input: the organiser, the entrant, or one value per run. */
@@ -67,11 +80,11 @@ export type TupleValues = {
 
 export type InputValues = {
   id: string;
-  /** Whether the entry was in the file as read. */
+  /** Whether the entry was in the request as read. */
   read: boolean;
   kind: 'details' | 'value';
   /**
-   * How the file holds the entry: form details or a value. It differs from
+   * How the request holds the entry: form details or a value. It differs from
    * `kind` when the workflow declares the input the other way, and a save
    * then writes the entry afresh as `kind`.
    */
@@ -93,12 +106,6 @@ export type InputValues = {
    * on a setting, which the organiser fills.
    */
   give?: Give;
-};
-
-export type TaskRead = {
-  values: TaskValues;
-  /** Keys whose content is not in the shape the form reads, left untouched. */
-  unreadable: string[];
 };
 
 export function emptyInput(
@@ -144,7 +151,7 @@ export function withoutInput(axis: AxisValues, id: string): AxisValues {
   };
 }
 
-/** Whether the file holds an input the other way from how the workflow declares it. */
+/** Whether the request holds an input the other way from how the workflow declares it. */
 export function heldTheOtherWay(input: InputValues): boolean {
   return input.read && input.shape !== input.kind;
 }
@@ -197,7 +204,7 @@ function readCell(entry: unknown): { entrant: boolean; value: string } {
   return { entrant: false, value: textOf(entry) };
 }
 
-function readTuple(inputs: string[], entry: unknown): TupleValues | null {
+function readTuple(inputs: string[], entry: unknown): TupleValues {
   if (Array.isArray(entry)) {
     return {
       title: '',
@@ -207,13 +214,15 @@ function readTuple(inputs: string[], entry: unknown): TupleValues | null {
       ),
     };
   }
-  if (!isRecord(entry) && inputs.length === 1) {
-    const id = inputs[0];
-    return id === undefined
-      ? null
-      : { title: '', maxSize: '', cells: { [id]: readCell(entry) } };
+  if (!isRecord(entry)) {
+    return {
+      title: '',
+      maxSize: '',
+      cells: Object.fromEntries(
+        inputs.map((id, index) => [id, readCell(index === 0 ? entry : undefined)]),
+      ),
+    };
   }
-  if (!isRecord(entry)) return null;
   return {
     title: textOf(entry['title']),
     maxSize: textOf(entry['max_size']),
@@ -221,54 +230,50 @@ function readTuple(inputs: string[], entry: unknown): TupleValues | null {
   };
 }
 
-/** `repeat` as axes, or null when it is not a list of axes. */
-function readAxes(node: unknown): AxisValues[] | null {
-  if (node === undefined) return [];
-  if (!Array.isArray(node)) return null;
-  const axes: AxisValues[] = [];
-  for (const item of node) {
-    if (
-      !isRecord(item) ||
-      !Array.isArray(item['inputs']) ||
-      !Array.isArray(item['tuples'])
-    )
-      return null;
-    const inputs = item['inputs'].map(textOf).filter((id) => id !== '');
-    const tuples: TupleValues[] = [];
-    for (const tuple of item['tuples']) {
-      const read = readTuple(inputs, tuple);
-      if (read === null) return null;
-      tuples.push(read);
-    }
-    axes.push({ inputs, tuples });
-  }
-  return axes;
+/** `repeat` as axes. */
+function readAxes(node: unknown): AxisValues[] {
+  if (!Array.isArray(node)) return [];
+  return node.filter(isRecord).map((item) => {
+    const inputs = listAt(item, 'inputs')
+      .map(textOf)
+      .filter((id) => id !== '');
+    const tuples = listAt(item, 'tuples').map((tuple) => readTuple(inputs, tuple));
+    return { inputs, tuples };
+  });
+}
+
+const listAt = (node: Record<string, unknown>, key: string): unknown[] => {
+  const found = node[key];
+  return Array.isArray(found) ? found : [];
+};
+
+const lines = (node: unknown) =>
+  Array.isArray(node) ? node.map(textOf).join('\n') : '';
+
+/** `environment` as rows. */
+function readToolchains(node: unknown): ToolchainValues[] {
+  if (!isRecord(node)) return [];
+  return Object.entries(node).map(([language, entry]) => {
+    const given = isRecord(entry) ? entry : {};
+    return {
+      key: freshKey('t'),
+      language,
+      version: textOf(given['version']),
+      conda: lines(given['conda']),
+      packages: lines(given['packages']),
+    };
+  });
 }
 
 /** `declared` are the inputs the workflow declares, when they could be read. */
 export function readTask(
   values: Values,
   declared: DeclaredInput[] | null = null,
-): TaskRead {
-  const unreadable: string[] = [];
+): TaskValues {
   const at = (...path: string[]) => textAt(values, path);
-  // A key written with nothing after it holds null, as good as not there.
-  const part = (key: string) => values[key] ?? undefined;
-
-  const axes = readAxes(part('repeat'));
-  if (axes === null) unreadable.push('repeat');
-  const axisInputs = new Set((axes ?? []).flatMap((axis) => axis.inputs));
-  const inputs = part('inputs');
-  if (inputs !== undefined && !isRecord(inputs)) unreadable.push('inputs');
-
-  const submissions = part('submissions');
-  const rate = isRecord(submissions) ? (submissions['rate'] ?? undefined) : undefined;
-  if (
-    (submissions !== undefined && !isRecord(submissions)) ||
-    (rate !== undefined && !isRecord(rate))
-  ) {
-    unreadable.push('submissions');
-  }
+  const axes = readAxes(values['repeat']);
+  const axisInputs = new Set(axes.flatMap((axis) => axis.inputs));
+  const inputs = values['inputs'];
 
   const given = isRecord(inputs)
     ? Object.entries(inputs).map(([id, entry]) =>
@@ -279,35 +284,29 @@ export function readTask(
         ),
       )
     : [];
-  // Every input the workflow declares has its fields, the ones the file
+  // Every input the workflow declares has its fields, the ones the request
   // leaves out empty, so each is filled in where it is shown.
-  const missing =
-    isRecord(inputs) || inputs === undefined
-      ? (declared ?? [])
-          .filter((input) => !given.some((found) => found.id === input.id))
-          .map((input) => emptyInput(input.id, 'value', input.type))
-      : [];
+  const missing = (declared ?? [])
+    .filter((input) => !given.some((found) => found.id === input.id))
+    .map((input) => emptyInput(input.id, 'value', input.type));
   const withGive = [...given, ...missing].map((input) =>
     axisInputs.has(input.id) ? { ...input, give: 'per-run' as const } : input,
   );
   const scoring = readScoring(values);
-  unreadable.push(...scoring.unreadable);
 
   return {
-    unreadable,
-    values: {
-      name: at('name'),
-      workflow: at('workflow'),
-      inputs: withGive,
-      axes: axes ?? [],
-      scoreGroups: scoring.scoreGroups,
-      scoreValues: scoring.scoreValues,
-      show: scoring.show,
-      checks: scoring.checks,
-      max: isRecord(submissions) ? at('submissions', 'max') : '',
-      rateCount: isRecord(rate) ? at('submissions', 'rate', 'count') : '',
-      ratePer: isRecord(rate) ? at('submissions', 'rate', 'per') : '',
-    },
+    name: at('name'),
+    workflow: at('workflow'),
+    inputs: withGive,
+    axes,
+    scoreGroups: scoring.scoreGroups,
+    scoreValues: scoring.scoreValues,
+    show: scoring.show,
+    checks: scoring.checks,
+    toolchains: readToolchains(values['environment']),
+    max: at('submissions', 'max'),
+    rateCount: at('submissions', 'rate', 'count'),
+    ratePer: at('submissions', 'rate', 'per'),
   };
 }
 
@@ -319,6 +318,42 @@ const optionsOf = (value: string) => {
     .filter((option) => option !== '');
   return options.length === 0 ? undefined : options;
 };
+
+const listOf = (value: string) => {
+  const entries = value
+    .split('\n')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
+  return entries.length === 0 ? undefined : entries;
+};
+
+/** What keeps a save back: two rows for one language, which the request holds once. */
+export function toolchainProblems(toolchains: readonly ToolchainValues[]): string[] {
+  return namedTwice(
+    toolchains.map((row) => row.language.trim()),
+    (language) => `Two toolchains are for “${language}”. Keep one.`,
+    'Two toolchains have no language.',
+  );
+}
+
+/** `environment` as the request holds it, or none when no language is named. */
+function environmentOf(
+  toolchains: ToolchainValues[],
+): Record<string, unknown> | undefined {
+  if (toolchains.length === 0) return undefined;
+  return Object.fromEntries(
+    toolchains.map((row) => {
+      const entry: Record<string, unknown> = {};
+      const version = text(row.version.trim());
+      const conda = listOf(row.conda);
+      const packages = listOf(row.packages);
+      if (version !== undefined) entry.version = version;
+      if (conda !== undefined) entry.conda = conda;
+      if (packages !== undefined) entry.packages = packages;
+      return [row.language.trim(), entry];
+    }),
+  );
+}
 
 /**
  * A value typed into a field as its declared type: a number, true or false,
@@ -343,7 +378,7 @@ function typedValue(type: string | null, text: string): unknown {
 }
 
 /**
- * An input entry as the file holds it, for one added or turned the other way.
+ * An input entry as the request holds it, for one added or turned the other way.
  * A value left empty is no entry, so the save names the input as missing
  * rather than as the wrong type.
  */
@@ -379,7 +414,7 @@ function emptyEntry(input: InputValues): boolean {
   return entry === undefined || (isRecord(entry) && Object.keys(entry).length === 0);
 }
 
-/** `repeat` as the file holds it: every tuple a map, so a title cannot swap two values. */
+/** `repeat` as the request holds it: every tuple a map, so a title cannot swap two values. */
 export function repeatOf(axes: AxisValues[], inputs: InputValues[]): unknown[] {
   return axes
     .filter((axis) => axis.inputs.length > 0)
@@ -427,11 +462,9 @@ export function writeTask(
   after: TaskValues,
   {
     admin,
-    unreadable,
     catalogue = null,
   }: {
     admin: boolean;
-    unreadable: string[];
     /** The blocks, which tell a value that gives text; none while not loaded. */
     catalogue?: Catalogue | null;
   },
@@ -448,107 +481,93 @@ export function writeTask(
 
   if (admin) {
     put(['name'], before.name, after.name, (value) => value);
-    if (!unreadable.includes('submissions')) {
-      put(['submissions', 'max'], before.max, after.max, numberValue, true);
-      put(
-        ['submissions', 'rate', 'count'],
-        before.rateCount,
-        after.rateCount,
-        numberValue,
-        true,
-      );
-      put(
-        ['submissions', 'rate', 'per'],
-        before.ratePer,
-        after.ratePer,
-        numberValue,
-        true,
-      );
-    }
+    put(['submissions', 'max'], before.max, after.max, numberValue, true);
+    put(
+      ['submissions', 'rate', 'count'],
+      before.rateCount,
+      after.rateCount,
+      numberValue,
+      true,
+    );
+    put(
+      ['submissions', 'rate', 'per'],
+      before.ratePer,
+      after.ratePer,
+      numberValue,
+      true,
+    );
   }
   put(['workflow'], before.workflow, after.workflow, text);
 
-  if (!unreadable.includes('inputs')) {
-    for (const input of before.inputs) {
-      if (!after.inputs.some((kept) => kept.id === input.id)) {
-        writeAt(values, ['inputs', input.id], undefined, { prune: true });
-      }
+  for (const input of before.inputs) {
+    if (!after.inputs.some((kept) => kept.id === input.id)) {
+      writeAt(values, ['inputs', input.id], undefined, { prune: true });
     }
-    for (const input of after.inputs) {
-      const was = before.inputs.find((old) => old.id === input.id);
-      const path = (key?: string) =>
-        key === undefined ? ['inputs', input.id] : ['inputs', input.id, key];
-      if (input.give === 'per-run') {
-        writeAt(values, path(), undefined, { prune: true });
-        continue;
+  }
+  for (const input of after.inputs) {
+    const was = before.inputs.find((old) => old.id === input.id);
+    const path = (key?: string) =>
+      key === undefined ? ['inputs', input.id] : ['inputs', input.id, key];
+    if (input.give === 'per-run') {
+      writeAt(values, path(), undefined, { prune: true });
+      continue;
+    }
+    if (input.give === 'entrant') {
+      if (
+        was === undefined ||
+        was.give !== 'entrant' ||
+        JSON.stringify(entrantEntry(was)) !== JSON.stringify(entrantEntry(input))
+      ) {
+        writeAt(values, path(), entrantEntry(input), { prune: true });
       }
-      if (input.give === 'entrant') {
-        if (
-          was === undefined ||
-          was.give !== 'entrant' ||
-          JSON.stringify(entrantEntry(was)) !== JSON.stringify(entrantEntry(input))
-        ) {
-          writeAt(values, path(), entrantEntry(input), { prune: true });
-        }
-        continue;
-      }
-      if (was === undefined && emptyEntry(input)) continue;
-      if (was === undefined || was.shape !== input.kind) {
+      continue;
+    }
+    if (was === undefined && emptyEntry(input)) continue;
+    if (was === undefined || was.shape !== input.kind) {
+      writeAt(values, path(), inputEntry(input), { prune: true });
+    } else if (input.kind === 'value') {
+      if (was.value !== input.value || was.secret !== input.secret) {
         writeAt(values, path(), inputEntry(input), { prune: true });
-      } else if (input.kind === 'value') {
-        if (was.value !== input.value || was.secret !== input.secret) {
-          writeAt(values, path(), inputEntry(input), { prune: true });
-        }
-      } else {
-        // An entrant's input left with no detail goes from the settings, as
-        // one never given details is never written.
-        put(path('label'), was.label, input.label, text, true);
-        put(path('options'), was.options, input.options, optionsOf, true);
-        put(
-          path('default'),
-          was.default,
-          input.default,
-          (value) => typedValue(input.type, value),
-          true,
-        );
-        put(path('min'), was.min, input.min, numberValue, true);
-        put(path('max'), was.max, input.max, numberValue, true);
-        put(path('max_size'), was.maxSize, input.maxSize, text, true);
       }
+    } else {
+      // An entrant's input left with no detail goes from the settings, as
+      // one never given details is never written.
+      put(path('label'), was.label, input.label, text, true);
+      put(path('options'), was.options, input.options, optionsOf, true);
+      put(
+        path('default'),
+        was.default,
+        input.default,
+        (value) => typedValue(input.type, value),
+        true,
+      );
+      put(path('min'), was.min, input.min, numberValue, true);
+      put(path('max'), was.max, input.max, numberValue, true);
+      put(path('max_size'), was.maxSize, input.maxSize, text, true);
     }
   }
 
-  if (
-    !unreadable.includes('repeat') &&
-    JSON.stringify(before.axes) !== JSON.stringify(after.axes)
-  ) {
+  if (JSON.stringify(before.axes) !== JSON.stringify(after.axes)) {
     const written = repeatOf(after.axes, after.inputs);
     writeAt(values, ['repeat'], written.length === 0 ? undefined : written, {
       prune: true,
     });
   }
 
-  if (!unreadable.includes('scoring') || !unreadable.includes('checks')) {
-    writeScoring(
-      values,
-      {
-        scoreGroups: before.scoreGroups,
-        scoreValues: before.scoreValues,
-        show: before.show,
-        checks: before.checks,
-        unreadable,
-      },
-      {
-        scoreGroups: after.scoreGroups,
-        scoreValues: after.scoreValues,
-        show: after.show,
-        checks: after.checks,
-        unreadable,
-      },
-      (value) => value.tree,
-      (input, text) =>
-        typedValue(after.inputs.find((item) => item.id === input)?.type ?? null, text),
-      catalogue === null ? new Set() : givingText(after, catalogue),
-    );
+  if (
+    JSON.stringify(environmentOf(before.toolchains)) !==
+    JSON.stringify(environmentOf(after.toolchains))
+  ) {
+    writeAt(values, ['environment'], environmentOf(after.toolchains), { prune: true });
   }
+
+  writeScoring(
+    values,
+    before,
+    after,
+    (value) => value.tree,
+    (input, text) =>
+      typedValue(after.inputs.find((item) => item.id === input)?.type ?? null, text),
+    catalogue === null ? new Set() : givingText(after, catalogue),
+  );
 }

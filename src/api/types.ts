@@ -26,11 +26,12 @@ export type FileContent = Schemas['FileContent'];
 export type WriteFile = Schemas['WriteFile'];
 export type Settings = Schemas['Settings'];
 export type WriteSettings = Schemas['WriteSettings'];
+/** A task's request at its head, with the token it was read at. */
+export type TaskRequest = Schemas['TaskRequest'];
 /** One file a task's save writes or removes. */
 export type SaveChange = Schemas['FileChange'];
 /** What a file that is an upload holds: its size and SHA-256. */
 export type UploadInfo = Schemas['UploadInfo'];
-export type RollbackFile = Schemas['RollbackFile'];
 /** A save of several of a task's files at once, in one commit. */
 export type SaveRequest = Schemas['SaveRequest'];
 /** A task save's answer: published, or kept as a draft. */
@@ -143,10 +144,7 @@ export type WorkflowItem = Schemas['WorkflowItem'];
 export type WorkflowBox = Schemas['WorkflowBox'];
 /** One output of a run workflow drawn as a box, and whether it is given once for every run. */
 export type BoxOutput = Schemas['BoxOutput'];
-/** A workflow as its page shows it, with its readers for one who may edit it. */
-export type WorkflowPage = Schemas['WorkflowPage'];
 /** A workflow's draft as values, or its text and why while it does not read. */
 export type WorkflowDraft = Schemas['WorkflowDraft'];
 /** One problem a version would be refused for, at its path in the values. */
 export type DefinitionProblem = Schemas['DefinitionProblem'];
-export type Visibility = Schemas['Visibility'];

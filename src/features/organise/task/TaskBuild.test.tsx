@@ -21,14 +21,14 @@ import {
   publications,
   publishedTask,
   repoFiles,
-  settingsOf,
+  taskRequestOf,
   taskState,
   unchanged,
   fileContent,
   published,
   treeEntry,
 } from '@/test/organiser';
-import { declared, taskFileOf, taskValuesOf } from '@/test/task-values';
+import { declared, requestOf } from '@/test/task-values';
 import {
   comeBackToTab,
   fakeLiveStream,
@@ -84,7 +84,7 @@ const UNREAD: WorkflowForm = {
   graded: false,
   newer: null,
   yanked: null,
-  text_values: null,
+  text_values: [],
   limits: { max: 50, count: 1, per: 30 },
 };
 
@@ -109,7 +109,7 @@ const CHECKED: WorkflowForm = {
     declared('token', 'text'),
   ],
   yanked: null,
-  text_values: null,
+  text_values: [],
   limits: { max: 50, count: 1, per: 30 },
 };
 
@@ -141,7 +141,6 @@ const WORKFLOWS: WorkflowItem[] = [
     name: 'checked',
     versions: ['v1', 'v3'],
     editable: false,
-    visibility: 'public',
   }),
   workflowItem({ owner: 'my-org', name: 'tunable' }),
 ];
@@ -149,10 +148,10 @@ const WORKFLOWS: WorkflowItem[] = [
 const PUBLISHED = published({ number: 4, grading_changed: true });
 
 /**
- * The sum task with its settings as above, read and saved as values, and its
+ * The sum task with its request as above, read and saved whole, and its
  * workflow declaring what `form` says. Each save is kept in `sent`; with
- * `conflictWith`, the first is refused as a conflict and the settings become
- * that text's, as if someone else had saved them.
+ * `conflictWith`, the first is refused as a conflict and the request becomes
+ * that text's, as if someone else had saved it.
  */
 function taskBackend(
   options: {
@@ -160,15 +159,15 @@ function taskBackend(
     conflictWith?: string;
     form?: WorkflowForm;
     contest?: string;
-    /** The settings as stored, in place of the ones above. */
+    /** The request as stored, in place of the one above. */
     content?: string;
-    /** What the settings' read waits for once a save went through. */
+    /** What the request's read waits for once a save went through. */
     readAfterSave?: Promise<void>;
   } = {},
 ) {
   const { answer = () => HttpResponse.json(PUBLISHED), form = UNREAD } = options;
   let declaredNow = form;
-  let settings = settingsOf(taskValuesOf(options.content ?? TASK), 'token-task');
+  let current = taskRequestOf(requestOf(options.content ?? TASK), 'token-task');
   const sent: SaveRequest[] = [];
   server.use(
     signedIn,
@@ -176,9 +175,9 @@ function taskBackend(
     publicationList,
     http.get(`${TASK_API}/tree`, () => HttpResponse.json([])),
     http.get('/api/v1/blocks', () => HttpResponse.json(specCatalogue())),
-    http.get(`${TASK_API}/settings`, async () => {
+    http.get(`${TASK_API}/request`, async () => {
       if (sent.length > 0) await options.readAfterSave;
-      return HttpResponse.json(settings);
+      return HttpResponse.json(current);
     }),
     http.get(`${TASK_API}/workflow-form`, () => HttpResponse.json(declaredNow)),
     http.get('/api/v1/workflows', () => HttpResponse.json(WORKFLOWS)),
@@ -194,18 +193,18 @@ function taskBackend(
       const body = (await request.json()) as SaveRequest;
       sent.push(body);
       if (options.conflictWith !== undefined && sent.length === 1) {
-        settings = settingsOf(taskValuesOf(options.conflictWith), 'token-theirs');
+        current = taskRequestOf(requestOf(options.conflictWith), 'token-theirs');
         return problem(409, 'conflict');
       }
-      const change = body.changes.find((each) => each.path === 'task.yaml');
-      // A save made with the token of settings since saved over is refused.
-      if (change !== undefined && change.token !== settings.token) {
+      const change = body.request ?? null;
+      // A save made with the token of a request since saved over is refused.
+      if (change !== null && change.token !== current.token) {
         return problem(409, 'conflict');
       }
       const answered = answer();
       // A refused save, such as one asking to confirm, writes nothing.
-      if (change?.values != null && answered.ok) {
-        settings = settingsOf(change.values, `token-${String(sent.length)}`);
+      if (change !== null && answered.ok) {
+        current = taskRequestOf(change.request, `token-${String(sent.length)}`);
       }
       return answered;
     }),
@@ -225,9 +224,9 @@ function taskBackend(
       ),
     );
   }
-  /** Someone else saving the task: its settings and what its workflow declares. */
+  /** Someone else saving the task: its request and what its workflow declares. */
   const elsewhere = (now: { content: string; form: WorkflowForm }) => {
-    settings = settingsOf(taskValuesOf(now.content), 'token-theirs');
+    current = taskRequestOf(requestOf(now.content), 'token-theirs');
     declaredNow = now.form;
   };
   return { sent, elsewhere };
@@ -250,10 +249,9 @@ function fieldIn(
   return within(within(scope).getByRole('group', { name: box })).getByLabelText(name);
 }
 
-/** The settings a save sent, as the file holds them. */
+/** The request a save sent. */
 function written(body: SaveRequest | undefined): Record<string, unknown> {
-  const change = body?.changes.find((each) => each.path === 'task.yaml');
-  return taskFileOf(change?.values);
+  return body?.request?.request ?? {};
 }
 
 async function openTask() {
@@ -395,9 +393,7 @@ describe('the cards that build a task', { timeout: 30_000 }, () => {
       await screen.findByText('Saved and published as publication 4.'),
     ).toBeVisible();
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.changes.find((change) => change.path === 'task.yaml')?.token).toBe(
-      'token-task',
-    );
+    expect(sent[0]?.request?.token).toBe('token-task');
     expect(written(sent[0])['inputs']).toEqual({
       submission: { entrant: { label: 'Your program', max_size: '1MB' } },
       language: { entrant: { options: ['cpp', 'python', 'java'], default: 'cpp' } },
@@ -583,7 +579,7 @@ describe('the cards that build a task', { timeout: 30_000 }, () => {
     const body = await waitForSave(sent);
     expect(written(body)['inputs']).toMatchObject({ checker: 'big.bin' });
     // Written by the upload's id, so nothing is sent again.
-    expect(body.changes.filter((change) => change.path !== 'task.yaml')).toEqual([
+    expect(body.changes).toEqual([
       {
         path: 'big.bin',
         token: null,
@@ -765,11 +761,9 @@ describe('the cards that build a task', { timeout: 30_000 }, () => {
         HttpResponse.json({
           owner: 'judgekit',
           name: 'special',
-          visibility: 'public',
           versions: ['v1', 'v2'],
           editable: false,
           draft: null,
-          readers: [],
         }),
       ),
     );
@@ -1040,26 +1034,6 @@ repeat:
     expect(within(inputs).queryByText('Choose a workflow.')).toBeNull();
   });
 
-  it('says settings that do not read as settings, such as an upload, cannot be shown as cards', async () => {
-    taskBackend();
-    server.use(
-      http.get(`${TASK_API}/settings`, () =>
-        HttpResponse.json(settingsOf(null, 'token-task')),
-      ),
-    );
-    renderApp('/orgs/acme/contests/spring/tasks/sum');
-
-    const unread = await screen.findByText(
-      /The task’s settings cannot be read: The file does not hold named settings\./,
-    );
-    expect(
-      within(unread.closest('[role="alert"]') as HTMLElement).getByRole('link', {
-        name: 'Settings',
-      }),
-    ).toHaveAttribute('href', '/orgs/acme/contests/spring/tasks/sum/settings');
-    expect(screen.queryByRole('region', { name: 'Inputs' })).toBeNull();
-  });
-
   it('keeps an observer’s fields readable, hides changes, and links the role chip to task organisers', async () => {
     taskBackend({ form: CHECKED });
     server.use(...signedInAs('observer', { task: publishedTask }));
@@ -1101,6 +1075,34 @@ repeat:
       max: 20,
       rate: { count: 2, per: 60 },
     });
+  });
+
+  it('shows a draft’s problem with the whole environment atop Toolchains, and holds back two with no language', async () => {
+    taskBackend({
+      answer: () =>
+        HttpResponse.json({
+          version: '5e6f',
+          errors: [{ path: ['environment'], message: 'Name at most 8 languages.' }],
+          held_back: [],
+        }),
+    });
+    const { tests } = await openTask();
+
+    fill(within(tests).getByLabelText('Most submissions'), '20');
+    await save();
+    await screen.findByText(/Saved as a draft/);
+    const toolchains = screen.getByRole('region', { name: 'Toolchains' });
+    expect(within(toolchains).getByText('Name at most 8 languages.')).toBeVisible();
+
+    const add = within(toolchains).getByRole('button', { name: 'Add a language' });
+    await userEvent.click(add);
+    await userEvent.click(add);
+    const bar = screen.getByRole('region', { name: 'Save the task' });
+    expect(bar).toHaveTextContent(
+      'Fix before saving: Two toolchains have no language.',
+    );
+    expect(within(bar).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(toolchains).queryByText(/Two toolchains/)).toBeNull();
   });
 
   it('refuses the save, rather than merging, when someone else saved the settings first', async () => {
@@ -1156,8 +1158,7 @@ describe('the cards while the task is being changed', { timeout: 30_000 }, () =>
     expect(
       await screen.findByRole('button', { name: 'Reload the file' }),
     ).toBeVisible();
-    const yaml = sent[0]?.changes.find((change) => change.path === 'task.yaml');
-    expect(yaml?.token).toBe('token-task');
+    expect(sent[0]?.request?.token).toBe('token-task');
   });
 });
 
@@ -1350,7 +1351,7 @@ function runForm(workflow: string, inputs: DeclaredInput[]): WorkflowForm {
     newer: null,
     inputs,
     yanked: null,
-    text_values: null,
+    text_values: [],
     limits: { max: 50, count: 1, per: 30 },
   };
 }
@@ -1441,9 +1442,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
       ],
     });
     const planned = sent[0]?.changes.map((change) => change.path) ?? [];
-    expect(planned).toEqual(
-      expect.arrayContaining(['task.yaml', '1.in', '1.ans', '2.in', '2.ans']),
-    );
+    expect(planned).toEqual(expect.arrayContaining(['1.in', '1.ans', '2.in', '2.ans']));
   });
 
   it('keeps Save waiting until a chosen run file has been read', async () => {
@@ -1483,7 +1482,7 @@ describe('islands, cartpole and tour', { timeout: 60_000 }, () => {
     );
     await save();
     expect(sent[0]?.changes.map((change) => change.path)).toEqual(
-      expect.arrayContaining(['task.yaml', '1.in']),
+      expect.arrayContaining(['1.in']),
     );
   });
 
@@ -2236,6 +2235,30 @@ repeat:
     ).toBeNull();
   });
 
+  it('holds the save back while two groups have one name, saying so on the bar', async () => {
+    taskBackend({
+      content: `${ISLANDS}scoring:\n  groups:\n    small: {input: sample.in}\n    big: {input: sample.in}\n`,
+      form: runForm('unicon/classic@v6', [
+        declared('code', 'file'),
+        declared('input', 'file'),
+      ]),
+    });
+    await openTask();
+    const scoring = await screen.findByRole('region', { name: 'Scoring' });
+    const big = within(scoring).getByRole('textbox', { name: 'Name of big' });
+    fill(big, 'small');
+    fireEvent.blur(big);
+
+    const bar = await screen.findByRole('region', { name: 'Save the task' });
+    await waitFor(() =>
+      expect(bar).toHaveTextContent(
+        'Fix before saving: Two groups are called “small”. Give each its own name.',
+      ),
+    );
+    expect(within(bar).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(scoring).queryByText(/Two groups/)).toBeNull();
+  });
+
   it('moves a renamed group’s runs once its name is done, past a value’s name typed on the way', async () => {
     const { sent } = taskBackend({
       content: `${ISLANDS}scoring:
@@ -2536,6 +2559,35 @@ scoring:
       Left: { value: 'right' },
       right: { value: 'Left' },
     });
+  });
+
+  it('holds back a save while two values share a name, which the request holds once', async () => {
+    const { sent } = taskBackend({
+      content: `${ISLANDS}scoring:\n  values: {total: 1}\n`,
+      form: runForm('unicon/classic@v6', [
+        declared('code', 'file'),
+        declared('input', 'file'),
+      ]),
+    });
+    await openTask();
+    const scoring = await screen.findByRole('region', { name: 'Scoring' });
+    await waitFor(() =>
+      expect(
+        within(scoring).getByRole('button', { name: 'Add a value' }),
+      ).toBeEnabled(),
+    );
+    await userEvent.click(within(scoring).getByRole('button', { name: 'Add a value' }));
+    const [, added] = within(scoring).getAllByRole('textbox', { name: 'Name' });
+    fill(added!, 'total');
+
+    const bar = await screen.findByRole('region', { name: 'Save the task' });
+    expect(
+      await within(bar).findByText(
+        /Two values are called “total”\. Give each its own name\./,
+      ),
+    ).toBeVisible();
+    expect(within(bar).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(sent).toHaveLength(0);
   });
 
   it('sends a group that picks nothing and a value with no name, and shows the forge’s word on each', async () => {
@@ -2984,5 +3036,86 @@ describe('scoring while what it reads is not in', { timeout: 60_000 }, () => {
 
     expect(screen.queryByRole('region', { name: 'Scoring' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
+  });
+});
+
+describe('the toolchains', { timeout: 30_000 }, () => {
+  const TOOLED = `name: Sum
+workflow: unicon/checked@v1
+environment:
+  python:
+    version: "3.15"
+    packages: [numpy>=2.3]
+`;
+
+  it('reads each language of the environment and sends the rows as the request holds them', async () => {
+    const { sent } = taskBackend({ content: TOOLED, form: CHECKED });
+    await openTask();
+    const card = screen.getByRole('region', { name: 'Toolchains' });
+    expect(within(card).getByRole('textbox', { name: 'Language' })).toHaveValue(
+      'python',
+    );
+    expect(within(card).getByRole('textbox', { name: 'Version' })).toHaveValue('3.15');
+    expect(within(card).getByRole('textbox', { name: /^Packages/ })).toHaveValue(
+      'numpy>=2.3',
+    );
+
+    fill(within(card).getByRole('textbox', { name: /^Conda packages/ }), 'pandas\n\n');
+    await userEvent.click(within(card).getByRole('button', { name: 'Add a language' }));
+    const [, language] = within(card).getAllByRole('textbox', { name: 'Language' });
+    fill(language!, 'cpp');
+    const [, conda] = within(card).getAllByRole('textbox', { name: /^Conda packages/ });
+    fill(conda!, 'gtest\neigen');
+    const bar = await screen.findByRole('region', { name: 'Save the task' });
+    expect(within(bar).getByRole('list', { name: 'What changed' })).toHaveTextContent(
+      'Toolchains',
+    );
+    await save();
+
+    await expect.poll(() => sent.length).toBe(1);
+    expect(written(sent[0])['environment']).toEqual({
+      python: { version: '3.15', conda: ['pandas'], packages: ['numpy>=2.3'] },
+      cpp: { conda: ['gtest', 'eigen'] },
+    });
+  });
+
+  it('holds back two rows for one language, and shows the forge’s word on a language', async () => {
+    const { sent } = taskBackend({
+      content: TOOLED,
+      form: CHECKED,
+      answer: () =>
+        HttpResponse.json({
+          version: '5e6f',
+          errors: [
+            {
+              path: ['environment', 'python', 'version'],
+              message: 'python offers 3.15.',
+            },
+          ],
+          held_back: [],
+        }),
+    });
+    await openTask();
+    const card = screen.getByRole('region', { name: 'Toolchains' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Add a language' }));
+    const [, language] = within(card).getAllByRole('textbox', { name: 'Language' });
+    fill(language!, 'python');
+    const bar = await screen.findByRole('region', { name: 'Save the task' });
+    expect(
+      await within(bar).findByText(/Two toolchains are for “python”\. Keep one\./),
+    ).toBeVisible();
+    expect(within(bar).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    const [, second] = within(card).getAllByRole('button', { name: 'Remove python' });
+    await userEvent.click(second!);
+    fill(within(card).getByRole('textbox', { name: 'Version' }), '3.9');
+    await save();
+
+    await expect.poll(() => sent.length).toBe(1);
+    expect(written(sent[0])['environment']).toEqual({
+      python: { version: '3.9', packages: ['numpy>=2.3'] },
+    });
+    const now = await screen.findByRole('region', { name: 'Toolchains' });
+    expect(await within(now).findByText('python offers 3.15.')).toBeVisible();
   });
 });

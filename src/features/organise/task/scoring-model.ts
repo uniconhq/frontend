@@ -4,7 +4,6 @@ import { readLine, type FormulaScope } from '../formula/parse';
 import { printFormula } from '../formula/print';
 import type { Tree } from '../formula/tree';
 import {
-  entriesAt,
   isRecord,
   numberOf,
   scalarOf,
@@ -38,7 +37,7 @@ const KINDS: ShowKind[] = ['values', 'inputs', 'outputs'];
 /** One entry of a moment's `runs`: the runs `of` picks, and the fields shown of each. */
 type ShownRuns = { of: string; fields: string[] };
 
-/** What one moment of `show` lists, as the file does. */
+/** What one moment of `show` lists, as the request does. */
 type Shown = Record<ShowKind, string[]> & { runs: ShownRuns[] };
 
 /** A task's `show`: each moment's lists. Nothing is shown unless named. */
@@ -224,39 +223,7 @@ function names(node: unknown): string[] {
   return node.map(textOf).filter((name) => name !== '');
 }
 
-/** A list of names, as `show` holds each. */
-function isNames(node: unknown): boolean {
-  return Array.isArray(node) && node.every((item) => typeof item === 'string');
-}
-
-/**
- * Whether `show` is in the shape the grid reads, or not there: each moment a
- * map of its lists, each list of names, each run entry an `of` and its
- * fields. One that is not, such as a list given as one name or a moment the
- * grid does not know, is not read, so a save leaves it as it is written.
- */
-function showReadable(node: unknown): boolean {
-  if (node === undefined) return true;
-  if (!isRecord(node)) return false;
-  return Object.entries(node).every(([moment, listed]) => {
-    if (!MOMENTS.some(({ value }) => value === moment) || !isRecord(listed))
-      return false;
-    return Object.entries(listed).every(([kind, list]) => {
-      if (KINDS.some((each) => each === kind)) return isNames(list);
-      if (kind !== 'runs' || !Array.isArray(list)) return false;
-      return list.every(
-        (entry) =>
-          isRecord(entry) &&
-          Object.keys(entry).every((key) => key === 'of' || key === 'fields') &&
-          typeof entry.of === 'string' &&
-          entry.of !== '' &&
-          isNames(entry.fields),
-      );
-    });
-  });
-}
-
-/** `show` as the file holds it, each list in its order; what is not in that shape is left out. */
+/** `show` as the request holds it, each list in its order. */
 function readShow(node: unknown): Show {
   const show = emptyShow();
   if (!isRecord(node)) return show;
@@ -293,53 +260,41 @@ export type ScoringRead = {
   scoreValues: ScoreValue[];
   show: Show;
   checks: CheckDraft[];
-  unreadable: string[];
 };
 
+/** A mapping the request may leave out, read as empty. */
+function mappingAt(node: Record<string, unknown>, key: string): [string, unknown][] {
+  const found = node[key];
+  return isRecord(found) ? Object.entries(found) : [];
+}
+
 /**
- * `scoring` and `checks` as the cards show them. The values give groups as
- * `{name, picks}` and values as `{name, formula}`.
+ * `scoring` and `checks` as the cards show them. The request gives groups as
+ * `{name: picks}` and values as `{name: tree}`.
  */
 export function readScoring(settings: Values): ScoringRead {
-  const unreadable: string[] = [];
-  const scoring = settings['scoring'] ?? undefined;
+  const scoring = settings['scoring'];
   const show = readShow(isRecord(scoring) ? scoring['show'] : undefined);
   const scoreGroups: ScoreGroup[] = [];
   const scoreValues: ScoreValue[] = [];
-  if (scoring !== undefined && !isRecord(scoring)) unreadable.push('scoring');
   if (isRecord(scoring)) {
-    if (!showReadable(scoring['show'])) unreadable.push('scoring');
-    const groups = entriesAt(scoring, ['groups']);
-    const values = entriesAt(scoring, ['values']);
-    if (groups === null || values === null) unreadable.push('scoring');
-    for (const group of groups ?? []) {
-      const name = textOf(group['name']);
+    for (const [name, picks] of mappingAt(scoring, 'groups')) {
       if (name === 'all') continue;
       scoreGroups.push({
         key: freshKey('g'),
         name,
-        picks: readPicks(group['picks']),
+        picks: readPicks(picks),
         none: false,
       });
     }
-    for (const value of values ?? []) {
-      scoreValues.push({
-        key: freshKey('v'),
-        name: textOf(value['name']),
-        text: '',
-        tree: asTree(value['formula']),
-      });
+    for (const [name, tree] of mappingAt(scoring, 'values')) {
+      scoreValues.push({ key: freshKey('v'), name, text: '', tree: asTree(tree) });
     }
   }
-  const checksNode = settings['checks'] ?? undefined;
+  const checksNode = settings['checks'];
   const checks: CheckDraft[] = [];
-  if (checksNode !== undefined && !Array.isArray(checksNode)) unreadable.push('checks');
   if (Array.isArray(checksNode)) {
-    for (const item of checksNode) {
-      if (!isRecord(item)) {
-        unreadable.push('checks');
-        break;
-      }
+    for (const item of checksNode.filter(isRecord)) {
       const submit = isRecord(item['submit']) ? item['submit'] : {};
       const expect = isRecord(item['expect']) ? item['expect'] : {};
       const values: CheckDraft['values'] = [];
@@ -361,7 +316,7 @@ export function readScoring(settings: Values): ScoringRead {
       });
     }
   }
-  return { scoreGroups, scoreValues, show, checks, unreadable };
+  return { scoreGroups, scoreValues, show, checks };
 }
 
 /**
@@ -383,7 +338,7 @@ function pickEntry(
 }
 
 /**
- * `show` as the file writes it: each moment with something listed, each
+ * `show` as the request writes it: each moment with something listed, each
  * list in its order and only when it names something, a run entry only
  * with a field; none at all when nothing is shown.
  */
@@ -592,9 +547,10 @@ export function withLine(
 }
 
 /**
- * Write `scoring` and `checks` into the values, each when it changed. Every
+ * Write `scoring` and `checks` into the request, each when it changed. Every
  * group and value is sent as it is, one with no name or no runs too, for the
- * forge to refuse at its name.
+ * forge to refuse at its name; two with one name are kept from saving by the
+ * card, as a mapping holds one.
  */
 export function writeScoring(
   values: Values,
@@ -606,9 +562,8 @@ export function writeScoring(
   texts: ReadonlySet<string> = new Set(),
 ): void {
   if (
-    !before.unreadable.includes('scoring') &&
     JSON.stringify(scoringOf(before, (value) => value.tree, typed)) !==
-      JSON.stringify(scoringOf(after, trees, typed))
+    JSON.stringify(scoringOf(after, trees, typed))
   ) {
     const written = scoringOf(after, trees, typed);
     for (const part of ['groups', 'values', 'show'] as const) {
@@ -616,9 +571,8 @@ export function writeScoring(
     }
   }
   if (
-    !before.unreadable.includes('checks') &&
     JSON.stringify(checksOf(before.checks, typed, texts)) !==
-      JSON.stringify(checksOf(after.checks, typed, texts))
+    JSON.stringify(checksOf(after.checks, typed, texts))
   ) {
     const written = checksOf(after.checks, typed, texts);
     writeAt(values, ['checks'], written.length === 0 ? undefined : written, {
@@ -632,27 +586,27 @@ function scoringOf(
   trees: (value: ScoreValue) => Tree | null,
   typed: Typed,
 ) {
-  const groups = read.scoreGroups.map((group) => ({
-    name: group.name,
-    picks: pickEntry(group.picks, typed),
-  }));
-  const values = read.scoreValues.map((value) => {
-    const tree = trees(value);
-    return tree === null
-      ? { name: value.name }
-      : { name: value.name, formula: treeValue(tree) };
-  });
+  const groups = Object.fromEntries(
+    read.scoreGroups.map((group) => [group.name, pickEntry(group.picks, typed)]),
+  );
+  // A value with no formula is sent as null, for the forge to refuse at its name.
+  const values = Object.fromEntries(
+    read.scoreValues.map((value) => {
+      const tree = trees(value);
+      return [value.name, tree === null ? null : treeValue(tree)];
+    }),
+  );
   // An empty part is left out, as the forge reads none as empty.
   const show = showLists(read.show);
   const written: { groups?: unknown; values?: unknown; show?: unknown } = {};
-  if (groups.length > 0) written.groups = groups;
-  if (values.length > 0) written.values = values;
+  if (read.scoreGroups.length > 0) written.groups = groups;
+  if (read.scoreValues.length > 0) written.values = values;
   if (show !== undefined) written.show = show;
   return written;
 }
 
 /**
- * Each check as the file writes it, each input's value as `typed` gives it,
+ * Each check as the request writes it, each input's value as `typed` gives it,
  * the input's declared type: a number as a number, not the text "5"; and
  * each value it expects as the value gives it, text for a value in `texts`.
  */
@@ -949,7 +903,7 @@ export function showSpot(
 
 /**
  * What the forge said of each part `show` names, by its row (`showSpot`):
- * the problems at its place in `show` as the file writes it.
+ * the problems at its place in `show` as the request writes it.
  */
 export function showTroublesOf(
   show: Show,

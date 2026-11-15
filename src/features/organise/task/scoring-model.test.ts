@@ -14,7 +14,7 @@ import { specCatalogue } from '@/test/catalogue';
 import { readLine, type FormulaScope } from '../formula/parse';
 import { readTask, writeTask } from '../forms/task-values';
 import type { Values } from '../forms/values';
-import { declared, taskFileOf, taskValuesOf } from '@/test/task-values';
+import { declared, requestOf } from '@/test/task-values';
 import {
   axisColumns,
   columnsOf,
@@ -62,9 +62,7 @@ scoring:
 `;
 
 function open(text: string): Values {
-  const values = taskValuesOf(text);
-  if (values === null) throw new Error('not settings');
-  return values;
+  return requestOf(text);
 }
 
 describe('an exec value and weights', () => {
@@ -99,7 +97,7 @@ describe('an exec value and weights', () => {
     };
     writeScoring(doc, before, after, (value) => valueTree(value, scope, catalogue));
     // A weight's key is text; the forge gives it the type of the value it names.
-    expect(taskFileOf(doc)['scoring']).toMatchObject({
+    expect(doc['scoring']).toMatchObject({
       values: {
         spread: { program: 'programs/mean/', language: 'python' },
         weighted: { weights: { seed: { '1': 4 } } },
@@ -124,7 +122,7 @@ checks:
 describe('a check', () => {
   it('writes each input it gives as the type the input declares', () => {
     const doc = open(CHECKED_TASK);
-    const { values, unreadable } = readTask(doc, [
+    const values = readTask(doc, [
       declared('code', 'file'),
       declared('n', 'number'),
       declared('strict', 'boolean'),
@@ -139,7 +137,7 @@ describe('a check', () => {
         ...values,
         checks: [{ ...check, submit: { ...check.submit, n: '6', strict: 'false' } }],
       },
-      { admin: false, unreadable },
+      { admin: false },
     );
     expect(doc['checks']).toEqual([
       {
@@ -220,35 +218,6 @@ const SHOWN = [
 ].join('\n');
 
 describe('a show', () => {
-  it('leaves scoring as written when its show is not in the shape the grid reads', () => {
-    for (const show of [
-      '  show:\n    always: {values: points}\n',
-      '  show:\n    now: [points]\n',
-      '  show:\n    always:\n      runs: [{of: sample, fields: verdict}]\n',
-      '  show:\n    always:\n      runs: [{of: sample, fields: [verdict], when: x}]\n',
-      '  show: [points]\n',
-    ]) {
-      const text = `name: Sum\nscoring:\n  values: {points: 1}\n${show}`;
-      const doc = open(text);
-      const read = structuredClone(doc);
-      const before = readScoring(doc);
-      expect(before.unreadable).toContain('scoring');
-      const after = {
-        ...before,
-        scoreValues: before.scoreValues.map((value) => ({ ...value, tree: '2' })),
-      };
-      writeScoring(doc, before, after, (value) => value.tree);
-      expect(doc).toEqual(read);
-    }
-  });
-
-  it('reads a show in the shape, or none, as readable', () => {
-    for (const show of ['', '  show:\n    always:\n      values: [points]\n']) {
-      const doc = open(`name: Sum\nscoring:\n  values: {points: 1}\n${show}`);
-      expect(readScoring(doc).unreadable).toEqual([]);
-    }
-  });
-
   it('round-trips unchanged: a switch turned on and off again writes nothing', () => {
     const doc = open(SHOWN);
     const before = readScoring(doc);
@@ -281,9 +250,9 @@ describe('a show', () => {
       ),
     };
     writeScoring(doc, before, after, (value) => value.tree);
-    expect(taskFileOf(doc)['scoring']).toMatchObject({
+    expect(doc['scoring']).toMatchObject({
       values: { points: 1, bonus: 3 },
-      show: (taskFileOf(open(SHOWN))['scoring'] as { show: unknown }).show,
+      show: (open(SHOWN)['scoring'] as { show: unknown }).show,
     });
   });
 
@@ -438,10 +407,7 @@ describe('a scoring write', () => {
     };
     writeScoring(doc, before, after, (value) => value.tree);
     expect(doc['scoring']).toEqual({
-      values: [
-        { name: 'points', formula: 1 },
-        { name: 'extra', formula: 2 },
-      ],
+      values: { points: 1, extra: 2 },
       show: { always: { values: ['points'] } },
     });
   });
@@ -469,15 +435,10 @@ describe('a scoring write', () => {
       ],
     };
     writeScoring(doc, before, after, (value) => value.tree);
-    expect(doc['scoring']).toEqual({
-      values: [
-        { name: 'b', formula: 1 },
-        { name: 'c', formula: 2 },
-      ],
-    });
+    expect(doc['scoring']).toEqual({ values: { b: 1, c: 2 } });
   });
 
-  it('sends a group or value with no name, two values with one name and a group that picks nothing, for the forge to refuse', () => {
+  it('sends a group or value with no name, a value with no formula and a group that picks nothing, for the forge to refuse', () => {
     const doc = open(
       ['name: Mean', 'scoring:', '  values:', '    a: 1', ''].join('\n'),
     );
@@ -491,21 +452,14 @@ describe('a scoring write', () => {
       scoreGroups: groups,
       scoreValues: [
         ...before.scoreValues,
-        { key: 'v1', name: 'a', text: '', tree: '2' },
+        { key: 'v1', name: 'b', text: '', tree: null },
         { key: 'v2', name: '', text: '', tree: '3' },
       ],
     };
     writeScoring(doc, before, after, (value) => value.tree);
     expect(doc['scoring']).toEqual({
-      groups: [
-        { name: '', picks: { seed: 1 } },
-        { name: 'empty', picks: {} },
-      ],
-      values: [
-        { name: 'a', formula: 1 },
-        { name: 'a', formula: 2 },
-        { name: '', formula: 3 },
-      ],
+      groups: { '': { seed: 1 }, empty: {} },
+      values: { a: 1, b: null, '': 3 },
     });
   });
 });
@@ -602,7 +556,7 @@ checks:
 describe('a write of picks, weights and what a check expects', () => {
   it('writes each as the type its input declares, or its value gives, a weight’s key as text', () => {
     const doc = open(TYPED_TASK);
-    const { values, unreadable } = readTask(doc, [
+    const values = readTask(doc, [
       declared('code', 'file'),
       declared('seed', 'number'),
       declared('name', 'text'),
@@ -627,10 +581,9 @@ describe('a write of picks, weights and what a check expects', () => {
           },
         ],
       },
-      { admin: false, unreadable, catalogue },
+      { admin: false, catalogue },
     );
-    const file = taskFileOf(doc);
-    expect(file['scoring']).toMatchObject({
+    expect(doc['scoring']).toMatchObject({
       groups: { small: { seed: 1 }, two: { seed: [1, 2] }, named: { name: '1' } },
       values: {
         total: { weights: { name: { '1': 2 } } },
@@ -638,7 +591,7 @@ describe('a write of picks, weights and what a check expects', () => {
         other: 2,
       },
     });
-    expect(file['checks']).toEqual([
+    expect(doc['checks']).toEqual([
       { submit: { code: 'ok.py' }, expect: { total: 4, medal: '0' } },
     ]);
   });

@@ -66,7 +66,6 @@ const stuck: Grading = {
   dispatched_at: '2026-09-26T10:00:01Z',
   started_at: null,
   finished_at: null,
-  deadline_at: null,
   cancel_reason: null,
   automatic: false,
   limit: null,
