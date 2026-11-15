@@ -1,5 +1,4 @@
 import { specCatalogue } from '../src/test/catalogue';
-import { draftRunsOf } from '../src/test/draft-runs';
 import { requestOf } from '../src/test/task-values';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
@@ -253,7 +252,7 @@ async function stubOrganiserApi(page: Page) {
             place: 1,
             id: null,
             dropped: false,
-            tuples: [{ title: 'Sample 1', key: {} }],
+            key: {},
             verdict: 'accepted',
             passed: null,
             reports: [],
@@ -359,10 +358,6 @@ async function stubOrganiserApi(page: Page) {
     if (path === task) return json(route, taskState());
     if (path === `${task}/publications`) return json(route, []);
     if (path === `${task}/history`) return json(route, []);
-    if (path === `${task}/draft-runs` && request.method() === 'POST') {
-      const body = request.postDataJSON() as Schemas['DraftRunsRequest'];
-      return json(route, draftRunsOf(body.repeat));
-    }
     if (path === `${task}/request`) {
       return json(
         route,
@@ -674,11 +669,9 @@ test('an organiser ticks the named runs of a group and keeps its shown runs on r
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf(`repeat:
-  - inputs: [input]
-    tuples:
-      - {title: Sample 1, input: samples/1.in}
-      - {input: small/1.in}
+    ...requestOf(`tests:
+  - {input: samples/1.in}
+  - {input: small/1.in}
 scoring:
   groups:
     samples: {input: samples/1.in}
@@ -693,7 +686,7 @@ scoring:
     .getByRole('checkbox', { name: 'small/1.in in samples', exact: true })
     .check();
   await expect(
-    groups.getByRole('checkbox', { name: 'Sample 1 in samples', exact: true }),
+    groups.getByRole('checkbox', { name: 'samples/1.in in samples', exact: true }),
   ).toBeChecked();
   await groups
     .getByRole('textbox', { name: 'Name of samples', exact: true })
@@ -734,9 +727,8 @@ test('the result flow goes to a value’s only formula and reads its shown setti
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf(`repeat:
-  - inputs: [input]
-    tuples: [{input: sample.in}]
+    ...requestOf(`tests:
+  - {input: sample.in}
 scoring:
   groups: {samples: {input: sample.in}}
   values: {points: 1}
@@ -770,14 +762,12 @@ scoring:
   );
 });
 
-test('the Runs card pairs files, lines up its cells, and gives a cell to the entrant through its menu', async ({
-  page,
-}) => {
+test('the Runs card pairs files and lines up its cells', async ({ page }) => {
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
   state.taskRequest = {
     ...state.taskRequest,
-    ...requestOf('repeat:\n  - inputs: [input, answer]\n    tuples: []\n'),
+    ...requestOf('tests:\n  - {input: "", answer: ""}\n'),
   };
   await page.route(
     /\/api\/v1\/orgs\/acme\/contests\/spring\/tasks\/sum\/files\/1\.(in|ans)$/,
@@ -847,13 +837,6 @@ test('the Runs card pairs files, lines up its cells, and gives a cell to the ent
     );
   expect(Math.max(...cells) - Math.min(...cells)).toBeLessThan(1);
   expect(Math.max(...cells)).toBeLessThanOrEqual(45);
-  await runs
-    .getByRole('button', { name: 'Actions for row 1 answer', exact: true })
-    .click();
-  await page
-    .getByRole('menuitem', { name: 'The entrant gives this one', exact: true })
-    .click();
-  await expect(runs.getByText('The entrant gives it', { exact: true })).toBeVisible();
 });
 
 test('a new workflow asks only for its owner and name and opens an empty draft', async ({
@@ -910,7 +893,7 @@ test('long run paths and report titles stay within the page and their Result row
   state.orgMade = true;
   const path = `tests/${'z'.repeat(240)}/1.in`;
   state.taskRequest = requestOf(
-    `name: Islands\nworkflow: unicon/classic@v6\nrepeat:\n  - inputs: [input]\n    tuples: [{input: ${path}}]\nscoring:\n  groups: {samples: {input: ${path}}}\n`,
+    `name: Islands\nworkflow: unicon/classic@v6\ntests:\n  - {input: ${path}}\nscoring:\n  groups: {samples: {input: ${path}}}\n`,
   );
   const outputs = Array.from({ length: 12 }, (_, index) => ({
     name: `out_${index}`,
@@ -1001,12 +984,10 @@ test('Islands explains formula shapes and inserts a tile without offering its ow
   state.taskRequest = {
     ...state.taskRequest,
     name: 'Islands',
-    ...requestOf(`repeat:
-  - inputs: [input]
-    tuples:
-      - {input: small/1.in}
-      - {input: small/2.in}
-      - {input: small/3.in}
+    ...requestOf(`tests:
+  - {input: small/1.in}
+  - {input: small/2.in}
+  - {input: small/3.in}
 scoring:
   groups: {small: {input: [small/1.in, small/2.in, small/3.in]}}
   values: {points: 1}

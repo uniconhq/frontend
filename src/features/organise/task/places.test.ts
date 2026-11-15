@@ -39,15 +39,11 @@ describe('where a refused setting or file of the task is changed', () => {
       `${PAGE}?card=tests&field=max`,
     ],
     [
-      ['repeat', 0, 'tuples', 1, 'title'],
-      'Runs, row 2: title',
-      `${PAGE}?card=runs&field=axis-0-tuple-1-title`,
+      ['tests', 1, 'input'],
+      'Runs, row 2: input',
+      `${PAGE}?card=runs&field=test-1-input`,
     ],
-    [
-      ['repeat', 0, 'tuples', 1, 'max_size'],
-      'Runs, row 2: max_size',
-      `${PAGE}?card=runs&field=axis-0-tuple-1-max_size`,
-    ],
+    [['tests', 1], 'Runs, row 2', `${PAGE}?card=runs`],
     [
       ['scoring', 'values', 'first_failed', 'of', 0],
       'Scoring: first_failed',

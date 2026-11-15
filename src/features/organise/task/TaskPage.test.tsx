@@ -447,7 +447,7 @@ describe('what the task has, under its name', { timeout: 20_000 }, () => {
           taskRequestOf({
             name: 'sum',
             workflow: 'unicon/classic@v6',
-            repeat: [{ inputs: ['time_limit'], tuples: [[1], [2]] }],
+            tests: [{ time_limit: 1 }, { time_limit: 2 }],
           }),
         ),
       ),

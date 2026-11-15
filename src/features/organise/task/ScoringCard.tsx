@@ -24,7 +24,7 @@ import {
 } from '../formula/parse';
 import { FieldBox } from '../contest/ContestFile';
 import type { BoxOutput } from '@/api/types';
-import type { TaskValues, AxisValues } from '../forms/task-values';
+import type { TaskValues } from '../forms/task-values';
 import { namedTwice } from '../forms/values';
 import { BuildCard, CardPart } from './BuildCard';
 import type { TaskPlace } from '../files/place';
@@ -40,30 +40,29 @@ import {
 import {
   FACTS,
   MOMENTS,
-  axisColumns,
   columnsOf,
   freshKey,
   inGroup,
   momentsOf,
+  inParts,
   outputColumns,
-  perRunEntrant,
   renamedInShow,
   runEntries,
   ticksOf,
   withTick,
-  runName,
   printed,
   renamed,
   ONE_RUN,
   scopeOf,
   showTroublesOf,
+  testColumns,
+  testRuns,
   troublesOf,
   valueTree,
   withLine,
   withoutInShow,
   type Column,
   type Moment,
-  type DraftRunRows,
   type RunRow,
   type ScoreGroup,
   type ScoreValue,
@@ -72,7 +71,6 @@ import {
 import { ShowPicker, type ShowRow } from './ShowPicker';
 import { ShowPreview } from './ShowPreview';
 import { useShowPreview } from './show-preview';
-import { useDraftRuns } from './draft-runs';
 import { FIRST_NOT_PASSED } from '@/ui/scored/scored-text';
 import { Group } from '@/ui/layout';
 import { isUnder } from '../problem-path';
@@ -138,7 +136,7 @@ export function ScoringCard({
   const catalogue = blocks.data ?? null;
   const ref = parseUse(values.workflow.trim());
   // The task's repeated inputs, so the box says which outputs are given once.
-  const repeatedNames = values.axes.flatMap((axis) => axis.inputs);
+  const repeatedNames = values.tests.inputs;
   const outputTypes = useQuery({
     ...boxOptions(ref ?? { owner: '', name: '', version: '' }, repeatedNames),
     enabled: ref !== null,
@@ -161,17 +159,19 @@ export function ScoringCard({
     [workflowRequest, textOutputs],
   );
   const columns = useMemo(() => columnsOf(outputs), [outputs]);
-  // A formula also reads each input an axis fills, as a column of its run.
+  // A formula also reads each input the tests fill, as a column of its run.
   const repeated = useMemo(
-    () => axisColumns(values.axes, values.inputs),
-    [values.axes, values.inputs],
+    () => testColumns(values.tests.inputs, values.inputs),
+    [values.tests.inputs, values.inputs],
   );
   const readable = useMemo(() => [...columns, ...repeated], [columns, repeated]);
-  const draft = useDraftRuns(place, values.axes, values.inputs);
-  const rows = useMemo(() => draft.runs?.runs ?? [], [draft.runs]);
-  // What a run gives that the table above does not show: each input a table
-  // repeats, or every column while there is no table.
-  const also = draft.runs === null ? [] : rows.length === 0 ? readable : repeated;
+  const rows = useMemo(
+    () => testRuns(values.tests, values.inputs),
+    [values.tests, values.inputs],
+  );
+  // What a run gives that the table above does not show: each input the
+  // tests fill, or every column while there is no run.
+  const also = rows.length === 0 ? readable : repeated;
   const [moment, setMoment] = useState<Moment>('always');
   const preview = useShowPreview(place, values.show, moment);
   // Forge's made-up result of each run, by field name, in the runs' order.
@@ -184,10 +184,7 @@ export function ScoringCard({
     setWasName((known) => (key in known ? known : { ...known, [key]: name }));
   const scope = useMemo(
     () =>
-      catalogue === null ||
-      workflowRead !== 'ready' ||
-      outputTypes.data === undefined ||
-      draft.runs === null
+      catalogue === null || workflowRead !== 'ready' || outputTypes.data === undefined
         ? null
         : {
             ...scopeOf(values.scoreGroups, values.scoreValues, readable, catalogue),
@@ -206,7 +203,6 @@ export function ScoringCard({
       catalogue,
       readable,
       rows,
-      draft.runs,
       values.scoreGroups,
       values.scoreValues,
       workflowRead,
@@ -315,11 +311,7 @@ export function ScoringCard({
         title="A sample result"
         line="Each row is one run, from a row of the Runs table. The numbers are made up."
       >
-        {draft.failed && draft.runs === null ? (
-          <BodyText>The runs could not be read.</BodyText>
-        ) : draft.runs === null ? null : draft.runs.count > rows.length ? (
-          <BodyText>{`The runs make ${String(draft.runs.count)} runs, too many to list.`}</BodyText>
-        ) : rows.length === 0 ? (
+        {rows.length === 0 ? (
           <BodyText>
             No runs yet, so a submission gives nothing until the runs have a row.
           </BodyText>
@@ -373,8 +365,8 @@ export function ScoringCard({
       >
         <Groups
           marked={chosen?.startsWith('g:') ? chosen.slice(2) : null}
-          runs={draft.runs}
-          tables={values.axes}
+          runs={rows}
+          inputs={values.tests.inputs}
           groups={values.scoreGroups}
           troubles={troubles}
           disabled={disabled}
@@ -659,7 +651,7 @@ function marksFor(errors: DefinitionError[], name: string) {
 function Groups({
   marked,
   runs,
-  tables: given,
+  inputs,
   groups,
   troubles,
   disabled,
@@ -670,9 +662,9 @@ function Groups({
   onAdd,
 }: {
   marked: string | null;
-  /** The server's runs, null until they load. */
-  runs: DraftRunRows | null;
-  tables: AxisValues[];
+  runs: RunRow[];
+  /** The inputs the tests give. */
+  inputs: readonly string[];
   groups: ScoreGroup[];
   troubles: Map<string, string>;
   disabled: boolean;
@@ -682,9 +674,7 @@ function Groups({
   onRemove: (key: string) => void;
   onAdd: () => void;
 }) {
-  // A table whose inputs have all gone makes no run, as on the Runs card.
-  const tables = given.filter((table) => table.inputs.length > 0);
-  const rows = runs?.runs ?? [];
+  const table = { inputs, rows: runs };
   return (
     <>
       <div className={classes.groupFrame}>
@@ -728,8 +718,8 @@ function Groups({
               </th>
             </tr>
           </thead>
-          {tables.length === 0 && (
-            <tbody>
+          <tbody>
+            {inputs.length === 0 ? (
               <tr>
                 <th>{ONE_RUN}</th>
                 {groups.map((group) => (
@@ -737,51 +727,39 @@ function Groups({
                 ))}
                 <td aria-label={`${ONE_RUN} in all`}>✓</td>
               </tr>
-            </tbody>
-          )}
-          {tables.map((table, tableIndex) => (
-            <tbody key={tableIndex}>
-              {table.tuples.map((tuple, index) => {
-                const name = runName(tuple, [table]);
-                const axis = {
-                  inputs: table.inputs,
-                  rows: runs?.axes[tableIndex] ?? [],
-                };
-                // Ticks wait until the server's rows match the table's.
-                const settled = axis.rows.length === table.tuples.length;
-                return (
-                  <tr key={index}>
-                    <th>{name}</th>
-                    {groups.map((group) => (
-                      <td key={group.key}>
-                        <Checkbox
-                          label={`${name} in ${group.name}`}
-                          labelHidden
-                          checked={settled && (ticksOf(group, axis)[index] ?? false)}
-                          disabled={disabled || !settled}
-                          onChange={(checked) =>
-                            onChange(
-                              groups.map((item) =>
-                                item.key === group.key
-                                  ? withTick(item, axis, index, checked, rows)
-                                  : item,
-                              ),
-                            )
-                          }
-                        />
-                      </td>
-                    ))}
-                    <td aria-label={`${name} in all`}>✓</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
+            ) : (
+              runs.map((run, index) => (
+                <tr key={run.id}>
+                  <th>{run.title}</th>
+                  {groups.map((group) => (
+                    <td key={group.key}>
+                      <Checkbox
+                        label={`${run.title} in ${group.name}`}
+                        labelHidden
+                        checked={ticksOf(group, table)[index] ?? false}
+                        disabled={disabled}
+                        onChange={(checked) =>
+                          onChange(
+                            groups.map((item) =>
+                              item.key === group.key
+                                ? withTick(item, table, index, checked, runs)
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </td>
+                  ))}
+                  <td aria-label={`${run.title} in all`}>✓</td>
+                </tr>
+              ))
+            )}
+          </tbody>
           <tfoot>
             <tr>
               <th />
               {groups.map((group) => {
-                const count = rows.filter((row) => inGroup(row, group)).length;
+                const count = runs.filter((run) => inGroup(run, group)).length;
                 return (
                   <td key={group.key} data-empty={count === 0 || undefined}>
                     {count === 0
@@ -790,19 +768,11 @@ function Groups({
                   </td>
                 );
               })}
-              <td>
-                {tables.length > 1
-                  ? `${tables.map((table) => table.tuples.length).join(' × ')} = `
-                  : ''}
-                {runCount(runs?.count ?? rows.length)}
-              </td>
+              <td>{runCount(runs.length)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      {tables.length > 1 && (
-        <BodyText size="sm">A tick picks that row in every run.</BodyText>
-      )}
       <div className={classes.ownWidth}>
         {!disabled && (
           <Button variant="secondary" disabled={disabled} onClick={onAdd}>
@@ -821,7 +791,7 @@ function showRows(
   box: readonly BoxOutput[] | undefined,
   repeated: readonly string[],
 ): { values: ShowRow[]; settings: ShowRow[]; outputs: ShowRow[]; fields: ShowRow[] } {
-  const entrant = new Set(perRunEntrant(values.inputs, values.axes));
+  const entrant = new Set(inParts(values.inputs).map((input) => input.id));
   const output = (each: BoxOutput): ShowRow => ({
     name: each.name,
     label: `${each.title ?? each.name}${each.unit === null ? '' : ` (${each.unit})`}`,

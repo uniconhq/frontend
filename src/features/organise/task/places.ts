@@ -96,7 +96,7 @@ export function taskPlace(
   message = '',
   titles: ReadonlyMap<string, string> = new Map(),
 ): TaskPlace {
-  const [top, second, third, fourth, fifth] = path;
+  const [top, second, third, fourth] = path;
   if (path.length === 1 && typeof top === 'string') {
     if (top === 'statement.md' || top.startsWith('public/')) {
       return { card: 'statement', label: 'Statement', field: null, item: null };
@@ -176,15 +176,16 @@ export function taskPlace(
         item: null,
       };
     }
-    case 'repeat': {
-      const axis = typeof second === 'number' ? second : 0;
-      const row = typeof fourth === 'number' ? fourth : 0;
-      const name = typeof fifth === 'string' ? fifth : null;
+    case 'tests': {
+      const row = typeof second === 'number' ? second : null;
+      const name = typeof third === 'string' ? third : null;
       return {
         card: 'runs',
-        label: name === null ? 'Runs' : `Runs, row ${String(row + 1)}: ${name}`,
-        field:
-          name === null ? null : `axis-${String(axis)}-tuple-${String(row)}-${name}`,
+        label:
+          row === null
+            ? 'Runs'
+            : `Runs, row ${String(row + 1)}${name === null ? '' : `: ${name}`}`,
+        field: row === null || name === null ? null : `test-${String(row)}-${name}`,
         item: null,
       };
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyInput, emptyTuple, type TaskValues } from '../forms/task-values';
+import { emptyInput, emptyRow, type TaskValues } from '../forms/task-values';
 import { changeLines } from './changes';
 import { emptyShow, withMoment } from './scoring-model';
 
@@ -8,7 +8,7 @@ function task(overrides: Partial<TaskValues> = {}): TaskValues {
     name: 'Sum',
     workflow: 'unicon/classic@v6',
     inputs: [],
-    axes: [],
+    tests: { inputs: [], rows: [] },
     scoreGroups: [],
     scoreValues: [],
     show: emptyShow(),
@@ -42,9 +42,24 @@ describe('what a save of the task’s cards changes', () => {
     expect(changeLines(was, task(), TITLES)).toEqual(['Inputs: Time limit removed']);
   });
 
+  it('names an entrant’s input whose part is retitled', () => {
+    const route = {
+      ...emptyInput('route', 'details'),
+      give: 'entrant' as const,
+      parts: [{ title: 'Small', maxSize: '' }],
+    };
+    expect(
+      changeLines(
+        task({ inputs: [route] }),
+        task({ inputs: [{ ...route, parts: [{ title: 'Big', maxSize: '' }] }] }),
+        TITLES,
+      ),
+    ).toEqual(['Inputs: route']);
+  });
+
   it('says the runs, the scoring, the checks and the submission rules, each once', () => {
     const now = task({
-      axes: [{ inputs: ['input'], tuples: [emptyTuple(['input'])] }],
+      tests: { inputs: ['input'], rows: [emptyRow(['input'])] },
       show: withMoment(emptyShow(), 'values', 'score', 'always', true),
       checks: [],
       max: '10',

@@ -259,9 +259,6 @@
 .runNumber {
   width: 3rem;
 }
-.runName {
-  width: 14rem;
-}
 .runMenu {
   /* The ✕ button and the cell’s padding. */
   width: 2.5rem;

@@ -13,14 +13,18 @@ import { useOwnRead } from '../forms/settings-hooks';
 import { definitionErrorsOf } from '../files/refusals';
 import { SaveOutcome } from '../files/SaveOutcome';
 import {
-  emptyTuple,
+  checksWithoutPart,
+  groupsWithoutPart,
   heldTheOtherWay,
   readTask,
   toolchainProblems,
-  withoutInput,
+  withColumn,
+  withoutColumn,
+  withoutPart,
   writeTask,
   type Give,
   type InputValues,
+  type PartValues,
   type TaskValues,
 } from '../forms/task-values';
 import { copyOf, numberProblem, type Values } from '../forms/values';
@@ -42,10 +46,10 @@ import {
   type StagedInput,
 } from './input-files';
 import { InputsCard, type InputFiles } from './InputsCard';
-import { useDraftRuns } from './draft-runs';
 import { taskPlace, taskPlaceOf } from './places';
 import { SaveBar } from './SaveBar';
 import { RunsCard } from './RunsCard';
+import { inParts } from './scoring-model';
 import { ChecksCard, type CheckFiles } from './ChecksCard';
 import { ScoringCard, type WorkflowRead } from './ScoringCard';
 import { SubmissionsCard } from './SubmissionsCard';
@@ -103,7 +107,6 @@ function BuildForm({
   const savedReadable = form !== null && form.problem === null && saved !== null;
   const [read] = useState(() => readTask(stored, savedReadable ? form.inputs : null));
   const [values, setValues] = useState<TaskValues>(read);
-  const draftRuns = useDraftRuns(place, values.axes, values.inputs).runs;
   const queryClient = useQueryClient();
   const [inputFiles, setInputFiles] = useState<StagedInput[]>([]);
   // While a save asks before it publishes, its answer sends the cards as they
@@ -149,7 +152,7 @@ function BuildForm({
     setValues((before) => ({
       ...before,
       inputs: read.inputs,
-      axes: read.axes,
+      tests: read.tests,
     }));
   }
   if (declared !== null && typedFor !== picked) {
@@ -160,23 +163,44 @@ function BuildForm({
       return input !== undefined && input.type === kind;
     });
     if (kept.length !== inputFiles.length) setInputFiles(kept);
-    setValues((before) => ({
-      ...before,
-      inputs: inputsFor(stored, declared, picked === saved).map((input) => {
+    setValues((before) => {
+      const inputs = inputsFor(stored, declared, picked === saved).map((input) => {
         const change = kept.find((each) => each.id === input.id);
-        return change === undefined ? input : { ...input, value: change.value };
-      }),
-      // The runs' columns too: those the workflow chosen has no input for go,
-      // and back to the saved one, the request's own come back.
-      axes:
+        const was = before.inputs.find((each) => each.id === input.id);
+        // Unsaved parts stay with an input still the entrant's, as its column does.
+        const parted =
+          picked !== saved && was !== undefined && input.give === 'entrant'
+            ? { ...input, parts: was.parts }
+            : input;
+        return change === undefined ? parted : { ...parted, value: change.value };
+      });
+      const parted = new Set(inParts(inputs).map((input) => input.id));
+      const unparted = inParts(before.inputs).filter((input) => !parted.has(input.id));
+      // The runs' columns too: those the workflow chosen has no input for, or
+      // no longer in parts, go, with their group picks and check lists, and
+      // back to the saved one, the request's own come back.
+      const gone =
         picked === saved
-          ? read.axes
-          : before.axes.map((axis) =>
-              axis.inputs
-                .filter((id) => !declared.inputs.some((found) => found.id === id))
-                .reduce(withoutInput, axis),
-            ),
-    }));
+          ? []
+          : before.tests.inputs.filter(
+              (id) =>
+                !declared.inputs.some((found) => found.id === id) ||
+                unparted.some((input) => input.id === id),
+            );
+      return {
+        ...before,
+        inputs,
+        tests: picked === saved ? read.tests : gone.reduce(withoutColumn, before.tests),
+        scoreGroups: gone.reduce(
+          (groups, id) => groupsWithoutPart(groups, id),
+          before.scoreGroups,
+        ),
+        checks: gone.reduce(
+          (checks, id) => checksWithoutPart(checks, id),
+          before.checks,
+        ),
+      };
+    });
   }
 
   const set = (change: Partial<TaskValues>) =>
@@ -196,31 +220,51 @@ function BuildForm({
               ...input,
               give,
               kind: give === 'entrant' ? ('details' as const) : ('value' as const),
+              parts: [],
             }
           : input,
       );
-      const cleared = before.axes.map((axis) => ({
-        ...axis,
-        inputs: axis.inputs.filter((item) => item !== id),
-      }));
-      if (give !== 'per-run') return { ...before, inputs, axes: cleared };
-      const first = cleared[0] ?? { inputs: [], tuples: [] };
-      const tuples =
-        first.tuples.length === 0
-          ? [emptyTuple([id])]
-          : first.tuples.map((tuple) => ({
-              ...tuple,
-              cells: {
-                ...tuple.cells,
-                [id]: tuple.cells[id] ?? { entrant: false, value: '' },
-              },
-            }));
+      const cleared = withoutColumn(before.tests, id);
       return {
         ...before,
         inputs,
-        axes: [{ inputs: [...first.inputs, id], tuples }, ...cleared.slice(1)],
+        tests: give === 'per-run' ? withColumn(cleared, id) : cleared,
+        scoreGroups: groupsWithoutPart(before.scoreGroups, id),
+        checks: checksWithoutPart(before.checks, id),
       };
     });
+  /**
+   * An entrant's parts, `removed` the number of one taken out. Given in parts,
+   * the input is a column of the tests, every row first naming part 1.
+   */
+  const setParts = (id: string, parts: PartValues[], removed?: number) =>
+    setValues((before) => ({
+      ...before,
+      inputs: before.inputs.map((input) =>
+        input.id === id ? { ...input, parts } : input,
+      ),
+      tests:
+        parts.length === 0
+          ? withoutColumn(before.tests, id)
+          : !before.tests.inputs.includes(id)
+            ? withColumn(before.tests, id, '1')
+            : removed === undefined
+              ? before.tests
+              : withoutPart(before.tests, id, removed),
+      // Groups and checks name parts by number too, so they move with them.
+      scoreGroups:
+        parts.length === 0
+          ? groupsWithoutPart(before.scoreGroups, id)
+          : removed === undefined
+            ? before.scoreGroups
+            : groupsWithoutPart(before.scoreGroups, id, removed),
+      checks:
+        parts.length === 0
+          ? checksWithoutPart(before.checks, id)
+          : removed === undefined
+            ? before.checks
+            : checksWithoutPart(before.checks, id, removed),
+    }));
   const [reading, setReading] = useState<unknown>(null);
   // A chosen file is read before it is part of the save. Until that read
   // finishes, Save stays disabled, so a click in that gap cannot publish
@@ -393,6 +437,7 @@ function BuildForm({
         inputs={values.inputs}
         onChange={setInput}
         onGive={giveInput}
+        onParts={setParts}
         onRemove={(id) =>
           set({ inputs: values.inputs.filter((input) => input.id !== id) })
         }
@@ -404,23 +449,19 @@ function BuildForm({
         place={place}
         staged={inputFiles}
         declared={declared?.inputs ?? []}
-        axes={values.axes}
-        count={draftRuns?.count ?? null}
+        inputs={values.inputs}
+        tests={values.tests}
         disabled={disabled || pendingFiles > 0}
-        onChange={(axes) => set({ axes })}
+        onChange={(tests) => set({ tests })}
         onDiscard={(path) =>
           setInputFiles((before) => before.filter((file) => file.value !== path))
         }
-        onFile={({ table: axis, row, input: id }, file) => {
+        onFile={({ row, input: id }, file) => {
           setReading(null);
           const path = file.name;
           const was = path;
           stageFile(
-            stageRunFile(
-              place,
-              file,
-              values.axes[axis]?.tuples[row]?.cells[id]?.value ?? '',
-            )
+            stageRunFile(place, file, values.tests.rows[row]?.cells[id] ?? '')
               .then((change) => {
                 setInputFiles((before) => [
                   ...before.filter((each) => each.id !== change.id),
@@ -431,24 +472,12 @@ function BuildForm({
                 ]);
                 setValues((before) => ({
                   ...before,
-                  axes: before.axes.map((item, index) =>
-                    index === axis
-                      ? {
-                          ...item,
-                          tuples: item.tuples.map((tuple, at) =>
-                            at === row
-                              ? {
-                                  ...tuple,
-                                  cells: {
-                                    ...tuple.cells,
-                                    [id]: { entrant: false, value: path },
-                                  },
-                                }
-                              : tuple,
-                          ),
-                        }
-                      : item,
-                  ),
+                  tests: {
+                    ...before.tests,
+                    rows: before.tests.rows.map((test, at) =>
+                      at === row ? { cells: { ...test.cells, [id]: path } } : test,
+                    ),
+                  },
                 }));
               })
               .catch((error: unknown) => setReading(error)),

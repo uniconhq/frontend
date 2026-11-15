@@ -9,7 +9,7 @@ import {
   pathName,
   runTitle,
   shownPath,
-  tupleLine,
+  keyLine,
 } from './scored-text';
 import { RunsTable } from './RunsTable';
 import classes from './scored.module.css';
@@ -124,7 +124,7 @@ export function ShownInputs({
   );
 }
 
-/** The rows a run came from, in a line, and each input of theirs shown as a file or folder. */
+/** The test a run came from, in a line, and each input it shows as a file or folder. */
 export function RunInputs({
   run,
   readFiles,
@@ -132,18 +132,16 @@ export function RunInputs({
   run: {
     group: string;
     place: number;
-    tuples: RunShown['tuples'];
+    key: RunShown['key'];
     labelled?: RunShown['labelled'];
   };
   readFiles?: ReadFiles;
 }) {
-  const line = tupleLine(run.tuples);
-  const files = run.tuples.flatMap((tuple) =>
-    Object.entries(tuple.key).flatMap(([name, value]) => {
-      const path = shownPath(value);
-      return path === null ? [] : [{ name, path }];
-    }),
-  );
+  const line = keyLine(run.key);
+  const files = Object.entries(run.key).flatMap(([name, value]) => {
+    const path = shownPath(value);
+    return path === null ? [] : [{ name, path }];
+  });
   return (
     <>
       {line !== '' && <BodyText>{line}</BodyText>}

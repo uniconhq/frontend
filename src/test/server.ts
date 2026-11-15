@@ -10,7 +10,6 @@ import type {
   SessionInfo,
 } from '@/api/types';
 import type { components } from '@/api/schema';
-import { draftRunsOf } from './draft-runs';
 import {
   type Held,
   listedContest,
@@ -199,15 +198,6 @@ const nothingPreviewed = http.post(
       },
       sample: [],
     });
-  },
-);
-
-/** A draft's runs crossed as the forge crosses them, first axis outermost. */
-const draftRunsCrossed = http.post(
-  '/api/v1/orgs/:org/contests/:contest/tasks/:task/draft-runs',
-  async ({ request }) => {
-    const { repeat } = (await request.json()) as { repeat: unknown[] };
-    return HttpResponse.json(draftRunsOf(repeat));
   },
 );
 
@@ -404,7 +394,6 @@ export const server = setupServer(
   ...noInvites,
   noGradings,
   nothingPreviewed,
-  draftRunsCrossed,
   ...emptyOrganising,
   ...noThreads,
   ...noBoards,

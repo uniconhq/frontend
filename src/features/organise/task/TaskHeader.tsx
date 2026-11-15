@@ -13,9 +13,9 @@ import { DefinitionErrors } from '../DefinitionErrors';
 import { TaskInContest } from '../contest/TaskEntry';
 import { taskRequestQuery, type TaskPlace } from '../files/place';
 import { readTask } from '../forms/task-values';
-import { useDraftRuns } from './draft-runs';
 import type { Values } from '../forms/values';
 import { inputTitle, taskPath, useWorkflowForm } from './build-data';
+import { testRuns } from './scoring-model';
 import type { TaskSave } from './build-save';
 import { taskPlaceOf } from './places';
 import { publishedLine, savedBy } from './published';
@@ -107,7 +107,7 @@ function readiness(
   // the one a new task starts with (M57).
   const written = state.head_statement_written;
   const declared = form?.problem === null ? form.inputs : null;
-  // Read against the inputs declared, so one only a run gives, in `repeat`
+  // Read against the inputs declared, so one only a run gives, in `tests`
   // and not `inputs`, is read as given each run.
   const values = request === null ? null : readTask(request, declared);
   const needed = (declared ?? []).filter((input) => !input.optional);
@@ -145,8 +145,8 @@ function readiness(
     },
     {
       card: 'runs',
-      ok: !under(state, 'repeat'),
-      text: under(state, 'repeat')
+      ok: !under(state, 'tests'),
+      text: under(state, 'tests')
         ? 'Runs: see the problems below'
         : runs === null
           ? 'Runs'
@@ -251,7 +251,6 @@ export function TaskStanding({
     form.isError ? null : (form.data ?? null),
     request.data?.request ?? null,
   );
-  const runs = useDraftRuns(place, saved?.axes ?? [], saved?.inputs ?? []).runs;
   const changes: FileChange[] | undefined = history.data;
 
   return (
@@ -269,7 +268,7 @@ export function TaskStanding({
                     task,
                     form.isError ? null : (form.data ?? null),
                     request.data?.request ?? null,
-                    runs?.count ?? null,
+                    saved === null ? null : testRuns(saved.tests, saved.inputs).length,
                   ).map((item) => ({
                     key: item.card,
                     ok: item.ok,

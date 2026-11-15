@@ -37,12 +37,12 @@ const task: FormulaScope = {
  * A leaderboard's scope as the leaderboards page builds it: its column
  * islands_last beside the gradebook, over the task islands, whose settings
  * give total and the texts first_failed, medal (an `if` between texts),
- * badge (reading medal) and first_name (a text input an axis fills); and
+ * badge (reading medal) and first_name (a text input the tests fill); and
  * the task tour, whose medal is a number.
  */
 const ISLANDS = {
   name: 'Islands',
-  repeat: [{ inputs: ['name'], tuples: [{ name: 'small' }, { name: 'big' }] }],
+  tests: [{ name: 'small' }, { name: 'big' }],
   scoring: {
     values: {
       total: {

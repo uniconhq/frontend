@@ -1552,27 +1552,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/draft-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The runs a draft's repeat makes
-         * @description Every combination of the draft's tuples, as a save makes the runs,
-         *     for the task's cards while the organiser edits. Nothing is saved.
-         */
-        post: operations["listTaskDraftRuns"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/files/{path}": {
         parameters: {
             query?: never;
@@ -2250,8 +2229,8 @@ export interface paths {
         };
         /**
          * The task request at the head
-         * @description Read back from `task.yaml` alone, with the token a save of it
-         *     carries.
+         * @description Read back from `task.yaml` and `grade.yml`, with the token a save
+         *     of them carries.
          */
         get: operations["getTaskRequest"];
         put?: never;
@@ -2301,8 +2280,7 @@ export interface paths {
         /**
          * Release a task's results
          * @description From now on every entrant is shown what the task's `show` lists under
-         *     `after_release`, and gradings made from now on run those runs first. Without
-         *     `confirm`, nothing changes and the answer is `confirmation_required`
+         *     `after_release`. Without `confirm`, nothing changes and the answer is `confirmation_required`
          *     with `action` `release` and, as its detail, what becomes visible, to
          *     whom, and that it can be taken back. A task already released answers as
          *     it stands. A task with no publication is `not_found`. The answer is
@@ -4049,41 +4027,6 @@ export interface components {
             version: string;
         };
         /**
-         * DraftRun
-         * @description One run of a draft: the titles of its tuples and the values the task
-         *     gives it, by input; a value the entrant gives is left out.
-         */
-        DraftRun: {
-            /** Cells */
-            cells: {
-                [key: string]: unknown;
-            };
-            /** Titles */
-            titles: string[];
-        };
-        /**
-         * DraftRuns
-         * @description The runs a draft's `repeat` makes, the first axis outermost, none
-         *     when there would be more than a task may have; their `count`; and each
-         *     axis's own tuples as runs, in the draft's order.
-         */
-        DraftRuns: {
-            /** Axes */
-            axes: components["schemas"]["DraftRun"][][];
-            /** Count */
-            count: number;
-            /** Runs */
-            runs: components["schemas"]["DraftRun"][];
-        };
-        /**
-         * DraftRunsRequest
-         * @description A task's draft `repeat`, as its settings' values give it.
-         */
-        DraftRunsRequest: {
-            /** Repeat */
-            repeat: unknown[];
-        };
-        /**
          * Entered
          * @description What accepting a place in a contest did: the entrant the caller is in
          *     now, its status, and whether accepting `made` it, `joined` it, or found
@@ -4543,7 +4486,7 @@ export interface components {
          *     `type`, its `label`, the task's, else its key, the `options` of an enum,
          *     the `default` a value takes when it is left out, `min` and `max` of a
          *     number, exactly, `max_size`, the most its files may total in bytes, and
-         *     `parts`, on an input given once per tuple. A number input's default is
+         *     `parts`, on an input given in parts. A number input's default is
          *     served as its exact digits, as its bounds are. The submit panel shows
          *     one field or drop zone per input.
          */
@@ -4572,7 +4515,7 @@ export interface components {
         };
         /**
          * InputPart
-         * @description One part of an input given once per tuple: the tuple's title, and the
+         * @description One part of an input given in parts: the title on its form, and the
          *     most that part may hold, in bytes.
          */
         InputPart: {
@@ -6187,11 +6130,12 @@ export interface components {
          * RunShown
          * @description One run of a grading as its entrant sees it: the entry of `show`
          *     that shows it, by its `of`, a group, `all` or `first_not_passed`, its
-         *     place there from 1 ("Test 3"), one tuple per axis with the inputs the
-         *     entry names, and of its result only the fields the entry names: its
-         *     verdict, `passed`, 1 when that is `accepted`, the numbers its steps
-         *     reported, each by its title and unit, exactly, and its texts, with the
-         *     `label` and `message`, null when not named or no step wrote one. A run
+         *     place there from 1 ("Test 3"), its `key`, the inputs of its test the
+         *     entry names, a file as `{"file": <path>}`, and of its result only the
+         *     fields the entry names: its verdict, `passed`, 1 when that is
+         *     `accepted`, the numbers its steps reported, each by its title and unit,
+         *     exactly, and its texts, with the `label` and `message`, null when not
+         *     named or no step wrote one. A run
          *     two entries show is shown under each; a run no entry shows is never
          *     shown, even when a value shown reads it. `first_not_passed` shows, at
          *     place 1, the first run in the task's order whose `passed` is not 1,
@@ -6212,6 +6156,10 @@ export interface components {
             group: string;
             /** Id */
             id: string | null;
+            /** Key */
+            key: {
+                [key: string]: unknown;
+            };
             label: components["schemas"]["TextRef"] | null;
             labelled: components["schemas"]["RunPlace"] | null;
             message: components["schemas"]["TextRef"] | null;
@@ -6231,8 +6179,6 @@ export interface components {
             texts: {
                 [key: string]: components["schemas"]["TextRef"];
             };
-            /** Tuples */
-            tuples: components["schemas"]["RunTuple"][];
             /** Verdict */
             verdict: ("accepted" | "wrong_answer" | "time_limit" | "memory_limit" | "output_limit" | "runtime_error" | "compile_error" | "skipped" | "system_error") | null;
         };
@@ -6256,20 +6202,6 @@ export interface components {
             schema_version: 6;
             /** Staff */
             staff: components["schemas"]["StaffNote"][];
-        };
-        /**
-         * RunTuple
-         * @description One axis of a run: its title, null when that tuple has none, and the
-         *     columns of that axis the reader is shown, each only when the run's
-         *     entry in `show` names it among its fields, a file as `{"file": <path>}`.
-         */
-        RunTuple: {
-            /** Key */
-            key: {
-                [key: string]: unknown;
-            };
-            /** Title */
-            title: string | null;
         };
         /**
          * RunValue
@@ -6719,7 +6651,7 @@ export interface components {
          * SubmittedFileInput
          * @description What one input of a submission was: its files, or the value
          *     given, a number as its exact decimal digits; or, for an input given
-         *     once per tuple, its `parts` by number from "1", only the parts given,
+         *     in parts, its `parts` by number from "1", only the parts given,
          *     its own `files` empty and `value` null, and `parts` null on any other.
          *     It is read leniently from the submission's `submission.json`: a member
          *     of the wrong type is left out rather than failing the answer.
@@ -6965,17 +6897,19 @@ export interface components {
          * TaskRun
          * @description A run whose inputs the task's `show` shows now, before any
          *     submission: the entry's `of`, a group or `all`, its place there from 1,
-         *     and one tuple per axis with its title and the inputs the entry names, a
+         *     and its `key`, the inputs of its test the entry names, a
          *     number or text as it is and a file or folder as `{"file": <path>}` or
          *     `{"folder": <path>}`.
          */
         TaskRun: {
             /** Group */
             group: string;
+            /** Key */
+            key: {
+                [key: string]: unknown;
+            };
             /** Place */
             place: number;
-            /** Tuples */
-            tuples: components["schemas"]["RunTuple"][];
         };
         /**
          * TaskStanding
@@ -10379,43 +10313,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Announcement"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listTaskDraftRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contest: string;
-                org: string;
-                task: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftRunsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftRuns"];
                 };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */

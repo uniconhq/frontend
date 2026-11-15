@@ -12,8 +12,9 @@ import {
 import type { Catalogue } from '../formula/catalogue';
 import { textValues } from '../formula/gives';
 import {
-  axisColumns,
   freshKey,
+  inParts,
+  testColumns,
   readScoring,
   writeScoring,
   type CheckDraft,
@@ -29,18 +30,15 @@ import {
  * The workflow's declarations, when they can be read, say which inputs there
  * are and each one's type, so a value is written as its type. Who gives each
  * is the task's: the entrant, by `entrant` and its form details; one value
- * per run, by an axis of `repeat`; or the task, by a value. When the
+ * per test, by a column of `tests`; or the task, by a value. When the
  * declarations cannot be read, the cards show no input to edit.
  */
 export type TaskValues = {
   name: string;
   workflow: string;
   inputs: InputValues[];
-  /**
-   * The runs table, `repeat`: the inputs that change from run to run, and
-   * one tuple per run.
-   */
-  axes: AxisValues[];
+  /** `tests`: the inputs that change from run to run, and one row per run. */
+  tests: TestsValues;
   /** Groups of runs, by the repeated inputs they pick. */
   scoreGroups: ScoreGroup[];
   /** Named results, each a formula. */
@@ -67,16 +65,16 @@ export type ToolchainValues = {
 /** Who fills an input: the organiser, the entrant, or one value per run. */
 export type Give = 'setting' | 'entrant' | 'per-run';
 
-export type AxisValues = {
+export type TestsValues = {
   inputs: string[];
-  tuples: TupleValues[];
+  rows: TestRow[];
 };
 
-export type TupleValues = {
-  title: string;
-  maxSize: string;
-  cells: Record<string, { entrant: boolean; value: string }>;
-};
+/** One test: a value for each input, an entrant's input by its part's number. */
+export type TestRow = { cells: Record<string, string> };
+
+/** One part of an entrant's input given in parts, as its form shows it. */
+export type PartValues = { title: string; maxSize: string };
 
 export type InputValues = {
   id: string;
@@ -98,6 +96,8 @@ export type InputValues = {
   min: string;
   max: string;
   maxSize: string;
+  /** An entrant's input given in parts, one for each test that names it. */
+  parts: PartValues[];
   value: string;
   /** The value names a secret of the org rather than being the value. */
   secret: boolean;
@@ -125,30 +125,107 @@ export function emptyInput(
     min: '',
     max: '',
     maxSize: '',
+    parts: [],
     value: '',
     secret: false,
   };
 }
 
-/** One empty tuple of an axis, every cell a value the organiser has not set. */
-export function emptyTuple(inputs: readonly string[]): TupleValues {
+/** One new test, every cell not set but those of `parted`, which name part 1. */
+export function emptyRow(
+  inputs: readonly string[],
+  parted: readonly string[] = [],
+): TestRow {
   return {
-    title: '',
-    maxSize: '',
-    cells: Object.fromEntries(inputs.map((id) => [id, { entrant: false, value: '' }])),
+    cells: Object.fromEntries(inputs.map((id) => [id, parted.includes(id) ? '1' : ''])),
   };
 }
 
-/** `axis` without the column `id`, in its inputs and in every tuple. */
-export function withoutInput(axis: AxisValues, id: string): AxisValues {
+/** `tests` with the column `id` added, every row given `value`. */
+export function withColumn(tests: TestsValues, id: string, value = ''): TestsValues {
   return {
-    inputs: axis.inputs.filter((item) => item !== id),
-    tuples: axis.tuples.map((tuple) => {
-      const cells = { ...tuple.cells };
+    inputs: [...tests.inputs, id],
+    rows:
+      tests.rows.length === 0
+        ? [{ cells: { [id]: value } }]
+        : tests.rows.map((row) => ({ cells: { ...row.cells, [id]: value } })),
+  };
+}
+
+/** `tests` without the column `id`, in its inputs and in every row. */
+export function withoutColumn(tests: TestsValues, id: string): TestsValues {
+  return {
+    inputs: tests.inputs.filter((item) => item !== id),
+    rows: tests.rows.map((row) => {
+      const cells = { ...row.cells };
       delete cells[id];
-      return { ...tuple, cells };
+      return { cells };
     }),
   };
+}
+
+/**
+ * `tests` once part `number` of `id` is gone: a row that ran it names none,
+ * and a later part's number moves down one, so it names the same part.
+ */
+export function withoutPart(
+  tests: TestsValues,
+  id: string,
+  number: number,
+): TestsValues {
+  return {
+    ...tests,
+    rows: tests.rows.map((row) => ({
+      cells: { ...row.cells, [id]: movedPart(row.cells[id] ?? '', number) ?? '' },
+    })),
+  };
+}
+
+/** `number` moved as a part's number moves once part `removed` is gone, null for that part. */
+function movedPart(number: string, removed: number): string | null {
+  const named = Number(number);
+  if (!Number.isInteger(named) || named < removed) return number;
+  return named === removed ? null : String(named - 1);
+}
+
+/**
+ * Groups once part `removed` of `id` is gone, their picks moved as
+ * `withoutPart` moves the tests; with none removed, every pick of `id` goes.
+ */
+export function groupsWithoutPart(
+  groups: ScoreGroup[],
+  id: string,
+  removed?: number,
+): ScoreGroup[] {
+  return groups.map((group) => {
+    const picks = { ...group.picks };
+    const kept =
+      removed === undefined
+        ? []
+        : (picks[id] ?? []).flatMap((value) => movedPart(value, removed) ?? []);
+    if (kept.length === 0) delete picks[id];
+    else picks[id] = kept;
+    return id in group.picks ? { ...group, picks } : group;
+  });
+}
+
+/**
+ * Checks once part `removed` of `id` is gone, its value out of each list;
+ * with none removed, the input is given once, so the lists go.
+ */
+export function checksWithoutPart(
+  checks: CheckDraft[],
+  id: string,
+  removed?: number,
+): CheckDraft[] {
+  return checks.map((check) => {
+    const given = check.submit[id];
+    if (!Array.isArray(given)) return check;
+    const submit = { ...check.submit };
+    if (removed === undefined) delete submit[id];
+    else submit[id] = given.filter((_, index) => index !== removed - 1);
+    return { ...check, submit };
+  });
 }
 
 /** Whether the request holds an input the other way from how the workflow declares it. */
@@ -184,6 +261,10 @@ function readEntry(id: string, entry: unknown): InputValues {
       ...input,
       kind: 'details',
       shape: 'details',
+      parts: listAt(entry, 'parts').map((part) => ({
+        title: isRecord(part) ? textOf(part['title']) : '',
+        maxSize: isRecord(part) ? textOf(part['max_size']) : '',
+      })),
       label: textOf(entry['label']),
       options: Array.isArray(options)
         ? options.map(textOf).join(', ')
@@ -199,47 +280,16 @@ function readEntry(id: string, entry: unknown): InputValues {
   return { ...input, value: textOf(entry) };
 }
 
-function readCell(entry: unknown): { entrant: boolean; value: string } {
-  if (entry === 'entrant') return { entrant: true, value: '' };
-  return { entrant: false, value: textOf(entry) };
-}
-
-function readTuple(inputs: string[], entry: unknown): TupleValues {
-  if (Array.isArray(entry)) {
-    return {
-      title: '',
-      maxSize: '',
-      cells: Object.fromEntries(
-        inputs.map((id, index) => [id, readCell(entry[index])]),
-      ),
-    };
-  }
-  if (!isRecord(entry)) {
-    return {
-      title: '',
-      maxSize: '',
-      cells: Object.fromEntries(
-        inputs.map((id, index) => [id, readCell(index === 0 ? entry : undefined)]),
-      ),
-    };
-  }
+/** `tests` as one table, its columns every input a test gives, in order. */
+function readTests(node: unknown): TestsValues {
+  const rows = Array.isArray(node) ? node.filter(isRecord) : [];
+  const inputs = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   return {
-    title: textOf(entry['title']),
-    maxSize: textOf(entry['max_size']),
-    cells: Object.fromEntries(inputs.map((id) => [id, readCell(entry[id])])),
+    inputs,
+    rows: rows.map((row) => ({
+      cells: Object.fromEntries(inputs.map((id) => [id, textOf(row[id])])),
+    })),
   };
-}
-
-/** `repeat` as axes. */
-function readAxes(node: unknown): AxisValues[] {
-  if (!Array.isArray(node)) return [];
-  return node.filter(isRecord).map((item) => {
-    const inputs = listAt(item, 'inputs')
-      .map(textOf)
-      .filter((id) => id !== '');
-    const tuples = listAt(item, 'tuples').map((tuple) => readTuple(inputs, tuple));
-    return { inputs, tuples };
-  });
 }
 
 const listAt = (node: Record<string, unknown>, key: string): unknown[] => {
@@ -271,8 +321,7 @@ export function readTask(
   declared: DeclaredInput[] | null = null,
 ): TaskValues {
   const at = (...path: string[]) => textAt(values, path);
-  const axes = readAxes(values['repeat']);
-  const axisInputs = new Set(axes.flatMap((axis) => axis.inputs));
+  const tests = readTests(values['tests']);
   const inputs = values['inputs'];
 
   const given = isRecord(inputs)
@@ -289,8 +338,11 @@ export function readTask(
   const missing = (declared ?? [])
     .filter((input) => !given.some((found) => found.id === input.id))
     .map((input) => emptyInput(input.id, 'value', input.type));
+  // A column the entrant does not give is the task's, a value per test.
   const withGive = [...given, ...missing].map((input) =>
-    axisInputs.has(input.id) ? { ...input, give: 'per-run' as const } : input,
+    tests.inputs.includes(input.id) && input.give !== 'entrant'
+      ? { ...input, give: 'per-run' as const }
+      : input,
   );
   const scoring = readScoring(values);
 
@@ -298,7 +350,7 @@ export function readTask(
     name: at('name'),
     workflow: at('workflow'),
     inputs: withGive,
-    axes,
+    tests,
     scoreGroups: scoring.scoreGroups,
     scoreValues: scoring.scoreValues,
     show: scoring.show,
@@ -401,11 +453,33 @@ function inputEntry(input: InputValues): unknown {
   return details;
 }
 
+/** An entrant's parts as the request holds them, or none while not given in parts. */
+function partsOf(parts: PartValues[]): unknown[] | undefined {
+  if (parts.length === 0) return undefined;
+  return parts.map((part) => {
+    const entry: Record<string, unknown> = {};
+    const title = text(part.title.trim());
+    const size = text(part.maxSize.trim());
+    if (title !== undefined) entry.title = title;
+    if (size !== undefined) entry.max_size = size;
+    return entry;
+  });
+}
+
 /** An entrant's input: `entrant` alone, or `{entrant: {label, ...}}` with its form. */
 function entrantEntry(input: InputValues): unknown {
   const details = inputEntry({ ...input, kind: 'details' });
-  if (!isRecord(details) || Object.keys(details).length === 0) return 'entrant';
+  const parts = partsOf(input.parts);
+  if (!isRecord(details)) return 'entrant';
+  if (parts !== undefined) details.parts = parts;
+  if (Object.keys(details).length === 0) return 'entrant';
   return { entrant: details };
+}
+
+/** The type a test's cell is written as: an entrant's names its part by number. */
+function cellType(inputs: readonly InputValues[], id: string): string | null {
+  if (inParts(inputs).some((input) => input.id === id)) return 'number';
+  return inputs.find((item) => item.id === id)?.type ?? null;
 }
 
 /** Whether an entry holds nothing to write: no value, or no form detail. */
@@ -414,31 +488,22 @@ function emptyEntry(input: InputValues): boolean {
   return entry === undefined || (isRecord(entry) && Object.keys(entry).length === 0);
 }
 
-/** `repeat` as the request holds it: every tuple a map, so a title cannot swap two values. */
-export function repeatOf(axes: AxisValues[], inputs: InputValues[]): unknown[] {
-  return axes
-    .filter((axis) => axis.inputs.length > 0)
-    .map((axis) => ({
-      inputs: axis.inputs,
-      tuples: axis.tuples.map((tuple) => {
-        const row: Record<string, unknown> = {};
-        const entrant = axis.inputs.some((id) => tuple.cells[id]?.entrant === true);
-        for (const id of axis.inputs) {
-          const cell = tuple.cells[id];
-          const type = inputs.find((input) => input.id === id)?.type ?? null;
-          row[id] =
-            cell?.entrant === true ? 'entrant' : typedValue(type, cell?.value ?? '');
-        }
-        if (tuple.title.trim() !== '') row.title = tuple.title.trim();
-        if (entrant && tuple.maxSize.trim() !== '') row.max_size = tuple.maxSize.trim();
-        return row;
-      }),
-    }));
+/** `tests` as the request holds it, each row a map of input to value. */
+function testsOf(tests: TestsValues, inputs: InputValues[]): unknown[] {
+  if (tests.inputs.length === 0) return [];
+  return tests.rows.map((row) =>
+    Object.fromEntries(
+      tests.inputs.map((id) => [
+        id,
+        typedValue(cellType(inputs, id), row.cells[id] ?? ''),
+      ]),
+    ),
+  );
 }
 
 /**
  * The task's values that give text, as the forge reads them: a run's text
- * columns are `verdict` and each text input an axis fills.
+ * columns are `verdict` and each text input the tests fill.
  */
 function givingText(values: TaskValues, catalogue: Catalogue): Set<string> {
   const trees = Object.fromEntries(
@@ -446,7 +511,7 @@ function givingText(values: TaskValues, catalogue: Catalogue): Set<string> {
       .filter((value) => value.name.trim() !== '' && value.tree !== null)
       .map((value) => [value.name.trim(), value.tree]),
   );
-  const texts = axisColumns(values.axes, values.inputs)
+  const texts = testColumns(values.tests.inputs, values.inputs)
     .filter((column) => column.kind === 'text')
     .map((column) => column.name);
   return textValues(trees, new Set(['verdict', ...texts]), catalogue);
@@ -547,9 +612,9 @@ export function writeTask(
     }
   }
 
-  if (JSON.stringify(before.axes) !== JSON.stringify(after.axes)) {
-    const written = repeatOf(after.axes, after.inputs);
-    writeAt(values, ['repeat'], written.length === 0 ? undefined : written, {
+  if (JSON.stringify(before.tests) !== JSON.stringify(after.tests)) {
+    const written = testsOf(after.tests, after.inputs);
+    writeAt(values, ['tests'], written.length === 0 ? undefined : written, {
       prune: true,
     });
   }
@@ -566,8 +631,13 @@ export function writeTask(
     before,
     after,
     (value) => value.tree,
-    (input, text) =>
-      typedValue(after.inputs.find((item) => item.id === input)?.type ?? null, text),
+    (input, text, pick) =>
+      typedValue(
+        pick === true
+          ? cellType(after.inputs, input)
+          : (after.inputs.find((item) => item.id === input)?.type ?? null),
+        text,
+      ),
     catalogue === null ? new Set() : givingText(after, catalogue),
   );
 }

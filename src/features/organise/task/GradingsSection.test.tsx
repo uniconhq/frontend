@@ -375,7 +375,7 @@ describe("the organisers' scored view of a submission", () => {
           place: 1,
           id: 'run-1',
           dropped: false,
-          tuples: [{ title: 'Small grid', key: {} }],
+          key: {},
           verdict: 'accepted',
           passed: 1,
           reports: [{ title: 'Run time', unit: 'ms', number: '12' }],

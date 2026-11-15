@@ -114,9 +114,6 @@ export type FeedEntry = Schemas['FeedEntry'];
 /** What an entrant would be shown at a moment under a draft show, as staff preview it. */
 export type ShowPreview = Schemas['ShowPreview'];
 export type ShowPreviewRequest = Schemas['ShowPreviewRequest'];
-/** The runs a task's draft `repeat` makes, as a save would. */
-export type DraftRuns = Schemas['DraftRuns'];
-export type DraftRun = Schemas['DraftRun'];
 export type Submitter = Schemas['Submitter'];
 export type QueueDepth = Schemas['QueueDepth'];
 export type Announcement = Schemas['Announcement'];
