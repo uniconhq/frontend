@@ -385,15 +385,15 @@ describe("a contest's leaderboards for its organisers", () => {
     expect(screen.queryByRole('button', { name: 'Add a leaderboard' })).toBeNull();
   });
 
-  it('says which task settings could not be read, so what is read of them is not checked', async () => {
+  it('says which task requests could not be read, so what is read of them is not checked', async () => {
     server.use(
-      http.get(`${CONTEST_API}/tasks/sort/settings`, () => problem(500, 'internal')),
+      http.get(`${CONTEST_API}/tasks/sort/request`, () => problem(500, 'internal')),
     );
     renderApp(PAGE);
 
     expect(
       await screen.findByText(
-        'The settings of sort could not be read, so what a leaderboard reads of it is not checked here.',
+        'The requests of sort could not be read, so what a leaderboard reads of it is not checked here.',
       ),
     ).toBeVisible();
   });

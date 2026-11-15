@@ -1,4 +1,4 @@
-import { emptyTuple, type AxisValues } from '../forms/task-values';
+import { emptyRow, type RunsValues } from '../forms/task-values';
 
 function stemOf(path: string) {
   const dot = path.lastIndexOf('.');
@@ -8,16 +8,20 @@ function stemOf(path: string) {
     : { stem: path, ending: '' };
 }
 
-/** Pair endings to existing columns, reusing a matching row or an empty row. */
+/**
+ * Pair endings to existing columns, reusing a matching row or an empty row;
+ * a new row names part 1 of each input in `parted`.
+ */
 export function pairRunFiles(
   files: File[],
-  axis: AxisValues,
+  runs: RunsValues,
   columns: readonly string[],
+  parted: readonly string[] = [],
 ) {
   const endings = new Map(
     columns.map((input) => {
-      const sample = axis.tuples
-        .map((tuple) => tuple.cells[input]?.value ?? '')
+      const sample = runs.rows
+        .map((row) => row.cells[input] ?? '')
         .find((value) => stemOf(value).ending !== '');
       return [
         input,
@@ -31,9 +35,9 @@ export function pairRunFiles(
       ];
     }),
   );
-  const next: AxisValues = {
-    ...axis,
-    tuples: axis.tuples.map((tuple) => ({ ...tuple, cells: { ...tuple.cells } })),
+  const next: RunsValues = {
+    ...runs,
+    rows: runs.rows.map((row) => ({ cells: { ...row.cells } })),
   };
   const pairs: { file: File; row: number; input: string }[] = [];
   const problems: string[] = [];
@@ -50,40 +54,28 @@ export function pairRunFiles(
       problems.push(`No column matches ${file.name}.`);
       continue;
     }
-    let row = next.tuples.findIndex(
-      (tuple) =>
-        tuple.title === stem ||
-        Object.values(tuple.cells).some(
-          (cell) =>
-            !cell.entrant && cell.value !== '' && stemOf(cell.value).stem === stem,
-        ),
+    let row = next.rows.findIndex((entry) =>
+      columns.some((id) => {
+        const value = entry.cells[id] ?? '';
+        return value !== '' && stemOf(value).stem === stem;
+      }),
     );
     if (row < 0)
-      row = next.tuples.findIndex(
-        (tuple) =>
-          tuple.title === '' &&
-          Object.values(tuple.cells).every(
-            (cell) => !cell.entrant && cell.value === '',
-          ),
-      );
+      row = next.rows.findIndex((entry) => columns.every((id) => !entry.cells[id]));
     if (row < 0) {
-      row = next.tuples.length;
-      next.tuples.push(emptyTuple(axis.inputs));
+      row = next.rows.length;
+      next.rows.push(emptyRow(runs.inputs, parted));
     }
-    const tuple = next.tuples[row];
-    if (tuple === undefined) throw new Error('A paired run row must exist.');
+    const entry = next.rows[row];
+    if (entry === undefined) throw new Error('A paired run row must exist.');
     const cell = `${String(row)}:${input}`;
     if (assigned.has(cell)) {
       problems.push(`Two files fill the same cell: ${file.name}.`);
       continue;
     }
     assigned.add(cell);
-    next.tuples[row] = {
-      ...tuple,
-      title: tuple.title || stem,
-      cells: { ...tuple.cells, [input]: { entrant: false, value: path } },
-    };
+    next.rows[row] = { cells: { ...entry.cells, [input]: path } };
     pairs.push({ file, row, input });
   }
-  return { axis: next, pairs, problems };
+  return { runs: next, pairs, problems };
 }

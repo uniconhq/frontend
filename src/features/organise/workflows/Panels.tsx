@@ -6,7 +6,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ActionMenu } from '@/ui/ActionMenu';
 import { BodyText } from '@/ui/BodyText';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
@@ -200,11 +199,9 @@ function PortValue({
       ? ''
       : value.kind === 'literal'
         ? String(value.value)
-        : value.kind === 'text'
-          ? value.text
-          : value.kind === 'invalid'
-            ? JSON.stringify(value.raw)
-            : '';
+        : value.kind === 'invalid'
+          ? JSON.stringify(value.raw)
+          : '';
   // Written as given, but for a loop; the check says what else is wrong.
   const apply = (raw: string | number | boolean | undefined): string | null => {
     if (raw === undefined || raw === '') {
@@ -246,40 +243,12 @@ function PortValue({
         onChange={(chosen) => apply(chosen === '' ? undefined : chosen)}
       />
     );
-  const insertable = workflow.inputs
-    .filter((input) => shape.accepts.includes(input.type))
-    .map((input) => ({ kind: 'inputs' as const, name: input.id }));
   return (
-    <>
-      <CommitField
-        label={label}
-        value={current}
-        description={
-          shape.type === 'text' && insertable.length > 0
-            ? 'Write in an input’s value with “Write in a value”.'
-            : undefined
-        }
-        apply={(typedText) => apply(typed(typedText, shape.type))}
-      />
-      {shape.type === 'text' && insertable.length > 0 && (
-        <EditOnly>
-          <ActionMenu
-            button
-            text="Write in a value"
-            label={`Write a value into ${port}`}
-            entries={insertable.map((ref) => ({
-              kind: 'item' as const,
-              text: refWords(ref),
-              onSelect: () => {
-                apply(
-                  `${current}${current === '' || /\s$/.test(current) ? '' : ' '}${refText(ref)}`,
-                );
-              },
-            }))}
-          />
-        </EditOnly>
-      )}
-    </>
+    <CommitField
+      label={label}
+      value={current}
+      apply={(typedText) => apply(typed(typedText, shape.type))}
+    />
   );
 }
 
@@ -317,11 +286,7 @@ function PortRow({
         })()
       : value !== undefined && value.kind !== 'wire' && !plain
         ? `is given ${
-            value.kind === 'literal'
-              ? String(value.value)
-              : value.kind === 'text'
-                ? value.text
-                : JSON.stringify(value.raw)
+            value.kind === 'literal' ? String(value.value) : JSON.stringify(value.raw)
           }, which is not a ${shape.type}.`
         : null;
   if (fixed !== null) {

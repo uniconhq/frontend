@@ -1,7 +1,7 @@
 import type { DeclaredInput } from '@/api/types';
 import type { InputValues } from '../forms/task-values';
 
-/** A choice of `options`, keeping a value the file has that is not one of them. */
+/** A choice of `options`, keeping a value the request has that is not one of them. */
 export function choices(options: string[], value: string) {
   const all = value === '' || options.includes(value) ? options : [value, ...options];
   return all.map((option) => ({ value: option, label: option }));

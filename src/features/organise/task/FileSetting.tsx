@@ -11,7 +11,8 @@ import { formatSize } from '@/lib/size';
 import { SavedFile, SavedFolder } from '../files/FilePreview';
 import { useOpenUploads } from '../files/use-open-uploads';
 import { useNamed } from './named-file';
-import { inputTitle, lastPart, type TaskPlace } from './build-data';
+import { inputTitle, lastPart } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { uploadFits, type StagedInput } from './input-files';
 import classes from './task.module.css';
 

@@ -14,9 +14,8 @@ import { declared, type PrimitiveInfo } from './primitives';
 import { refWords } from './words';
 
 /**
- * A workflow's graph as boxes and wires, worked out from its
- * `workflow.yaml` alone (PROPOSAL.md section 12, #377), so one file always
- * draws one picture. `flow/graph.ts` places them. What is the workflow's:
+ * A workflow's graph as boxes and wires, worked out from its request alone
+ * (PROPOSAL.md section 12, #377), so one request always draws one picture. `flow/graph.ts` places them. What is the workflow's:
  *
  * - Each input is a box in the first column. Each file or folder of the
  *   workflow a step reads is a box in the next. A step stands one column

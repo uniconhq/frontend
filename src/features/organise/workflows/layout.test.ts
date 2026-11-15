@@ -279,31 +279,6 @@ steps:
     expect(behind(layout)).toEqual([]);
   });
 
-  it('counts an input written into text as read, and draws no wire for it', () => {
-    const layout = laid(`
-inputs:
-  episodes: number
-  time_limit: number
-  input: file
-steps:
-  - id: run
-    use: unicon/exec@v4
-    with:
-      source: \${{ inputs.input }}
-      stdin: \${{ inputs.input }}
-      args: "--episodes \${{ inputs.episodes }}"
-      time_limit: \${{ inputs.time_limit }}
-      memory_limit: 256
-`);
-
-    expect(boxAt(layout, 'input:episodes').readers).toEqual(['run']);
-    expect(boxAt(layout, 'input:time_limit').readers).toEqual(['run']);
-    expect(layout.wires.some((wire) => wire.to.port === 'args')).toBe(false);
-    expect(layout.wires.some((wire) => wire.to.port === 'time_limit')).toBe(true);
-    expect(behind(layout)).toEqual([]);
-    expect(overlaps(layout)).toEqual([]);
-  });
-
   it('stands what nothing reads in the first column', () => {
     const layout = laid(`
 inputs:

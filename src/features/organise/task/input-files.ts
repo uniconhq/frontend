@@ -1,7 +1,8 @@
 import type { DeclaredInput } from '@/api/types';
 import { formatSize } from '@/lib/size';
 import { tokenNow } from '../files/use-task-upload';
-import { lastPart, type TaskPlace } from './build-data';
+import { lastPart } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { filesUnder, type PlannedChange, type Source } from './staged';
 
 /**

@@ -4,6 +4,7 @@ import { BodyText } from '@/ui/BodyText';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
 import { Chip } from '@/ui/Chip';
+import { IconButton } from '@/ui/IconButton';
 import { InfoTip } from '@/ui/InfoTip';
 import { Select } from '@/ui/Select';
 import { TextInput } from '@/ui/TextInput';
@@ -11,15 +12,18 @@ import { Group } from '@/ui/layout';
 import { FieldBox } from '../contest/ContestFile';
 import { typeWords } from '../workflows/words';
 import { NumberField } from '../forms/fields';
-import type { Give, InputValues } from '../forms/task-values';
+import type { Give, InputValues, PartValues } from '../forms/task-values';
 import { choices, chosenOf, offeredOf, YES_NO } from './input-choices';
 import { BuildCard, CardPart } from './BuildCard';
-import { inputTitle, type TaskPlace } from './build-data';
+import { inputTitle } from './build-data';
+import type { TaskPlace } from '../files/place';
 import { FileSetting } from './FileSetting';
 import type { StagedInput } from './input-files';
 import classes from './task.module.css';
 
 type Change = (change: Partial<InputValues>) => void;
+/** An entrant's parts, `removed` the number of one taken out. */
+type ChangeParts = (parts: PartValues[], removed?: number) => void;
 
 /**
  * What a setting that is a file or a folder is chosen with (M51): the task,
@@ -156,11 +160,13 @@ function EntrantFields({
   declared,
   input,
   onChange,
+  onParts,
   disabled,
 }: {
   declared: DeclaredInput;
   input: InputValues;
   onChange: Change;
+  onParts: ChangeParts;
   disabled: boolean;
 }) {
   const { type } = declared;
@@ -260,7 +266,90 @@ function EntrantFields({
           </div>
         </fieldset>
       )}
+      <Parts
+        declared={declared}
+        parts={input.parts}
+        onParts={onParts}
+        disabled={disabled}
+      />
     </>
+  );
+}
+
+/**
+ * An entrant's input given in parts: the entrant gives one for each part,
+ * and each test names the part it runs. A part's title is the label on the
+ * submit form; a file or folder's part may hold up to its own size.
+ */
+function Parts({
+  declared,
+  parts,
+  onParts,
+  disabled,
+}: {
+  declared: DeclaredInput;
+  parts: PartValues[];
+  onParts: ChangeParts;
+  disabled: boolean;
+}) {
+  const sized = declared.type === 'file' || declared.type === 'folder';
+  const set = (index: number, change: Partial<PartValues>) =>
+    onParts(parts.map((part, at) => (at === index ? { ...part, ...change } : part)));
+  return (
+    <fieldset className={classes.item}>
+      <legend className={classes.partTitle}>Parts</legend>
+      <BodyText size="sm" tone="secondary">
+        {parts.length === 0
+          ? 'Given once. Add parts to have the entrant give one for each, each test in Runs naming the part it runs.'
+          : 'The entrant gives one for each part, and each test in Runs names the part it runs.'}
+      </BodyText>
+      {parts.map((part, index) => {
+        const number = String(index + 1);
+        return (
+          <Group key={index} gap={8} align="end">
+            <TextInput
+              label={`Title of part ${number}`}
+              value={part.title}
+              placeholder={`Part ${number}`}
+              onChange={(title) => set(index, { title })}
+              disabled={disabled}
+            />
+            {sized && (
+              <TextInput
+                label={`Maximum size of part ${number}`}
+                value={part.maxSize}
+                placeholder="The input's"
+                onChange={(maxSize) => set(index, { maxSize })}
+                disabled={disabled}
+              />
+            )}
+            {!disabled && (
+              <IconButton
+                sign="✕"
+                label={`Remove part ${number}`}
+                onClick={() =>
+                  onParts(
+                    parts.filter((_, at) => at !== index),
+                    index + 1,
+                  )
+                }
+              />
+            )}
+          </Group>
+        );
+      })}
+      {!disabled && (
+        <div className={classes.ownWidth}>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => onParts([...parts, { title: '', maxSize: '' }])}
+          >
+            Add a part
+          </Button>
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -275,6 +364,7 @@ function DeclaredItem({
   input,
   onChange,
   onGive,
+  onParts,
   files,
   disabled,
 }: {
@@ -282,6 +372,7 @@ function DeclaredItem({
   input: InputValues;
   onChange: Change;
   onGive: (give: Give) => void;
+  onParts: ChangeParts;
   files: InputFiles | undefined;
   disabled: boolean;
 }) {
@@ -323,6 +414,7 @@ function DeclaredItem({
             declared={declared}
             input={input}
             onChange={onChange}
+            onParts={onParts}
             disabled={disabled}
           />
         ) : (
@@ -355,6 +447,7 @@ export function InputsCard({
   inputs,
   onChange,
   onGive = () => undefined,
+  onParts = () => undefined,
   onRemove,
   files,
   disabled,
@@ -368,6 +461,7 @@ export function InputsCard({
   inputs: InputValues[];
   onChange: (id: string, change: Partial<InputValues>) => void;
   onGive?: (id: string, give: Give) => void;
+  onParts?: (id: string, parts: PartValues[], removed?: number) => void;
   onRemove: (id: string) => void;
   disabled: boolean;
 }) {
@@ -396,6 +490,7 @@ export function InputsCard({
         input={input}
         onChange={(change) => onChange(each.id, change)}
         onGive={(give) => onGive(each.id, give)}
+        onParts={(parts, removed) => onParts(each.id, parts, removed)}
         files={files}
         disabled={disabled}
       />

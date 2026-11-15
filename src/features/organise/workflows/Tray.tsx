@@ -3,18 +3,11 @@ import { BodyText } from '@/ui/BodyText';
 import { Button } from '@/ui/Button';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { WorkflowSearch } from './WorkflowSearch';
-import {
-  boxOptions,
-  parseUse,
-  formatUse,
-  type BoxDecl,
-  type PaletteWorkflow,
-  type UseRef,
-} from './boxes';
+import { boxOptions, parseUse, formatUse, type BoxDecl, type UseRef } from './boxes';
 import { VALUE_TYPES, type ValueType } from './model';
 import type { PrimitiveInfo } from './primitives';
 import { versionNumber } from './versions';
-import { needsWords, primitiveTitle, typeWords, visibilityWords } from './words';
+import { needsWords, primitiveTitle, typeWords } from './words';
 import classes from './workflows.module.css';
 
 /** The newest with no problem, in the platform's order. An older version is chosen in the step's drawer. */
@@ -81,11 +74,11 @@ export function Tray({
   primitives: PrimitiveInfo[];
   exclude: string;
   /** Run workflows other than this one. */
-  workflows: (PaletteWorkflow & { box: BoxDecl })[];
+  workflows: (UseRef & { box: BoxDecl })[];
   finding: 'reading' | 'failed' | 'done';
   onInput: (type: ValueType) => void;
   onPrimitive: (primitive: PrimitiveInfo) => void;
-  onWorkflow: (workflow: PaletteWorkflow) => void;
+  onWorkflow: (workflow: UseRef) => void;
 }) {
   const [searching, setSearching] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -143,7 +136,7 @@ export function Tray({
               problem={refusal}
               choosing={choice.isPending}
               onClose={closeSearch}
-              onChoose={(ref, item) => {
+              onChoose={(ref) => {
                 const use = parseUse(ref);
                 if (use === null || choice.isPending) return;
                 choice.mutate(use, {
@@ -152,7 +145,7 @@ export function Tray({
                       setRefusal('Choose a run workflow to use as a step.');
                       return;
                     }
-                    onWorkflow({ ...use, visibility: item.visibility });
+                    onWorkflow(use);
                     setSearching(false);
                     setRefusal(null);
                   },
@@ -173,7 +166,7 @@ export function Tray({
                   workflow.box.inputs.map((input) => input.name),
                   workflow.box.outputs.map((output) => output.name),
                 )}
-                note={`${visibilityWords(workflow)} · ${workflow.version}`}
+                note={workflow.version}
                 onAdd={() => onWorkflow(workflow)}
               />
             );

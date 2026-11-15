@@ -117,28 +117,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ci/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The CI asks what a grading run's steps are
-         * @description Signed by the CI with its key; a request that does not verify, names
-         *     no grading, or names one not being started with these variables is
-         *     `ci_request_refused`, never an empty answer.
-         */
-        post: operations["answerCiConfig"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/contests": {
         parameters: {
             query?: never;
@@ -177,103 +155,6 @@ export interface paths {
          *     in `X-Forgejo-Event` or `X-Gitea-Event`.
          */
         post: operations["receiveForgeEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gradings/{grading}/steps/{step}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A step asks for its job
-         * @description Under `Authorization: Bearer <token>`, the step's own token: the
-         *     step's job, or 204 when every run of it is left out, which its wrapper
-         *     ends on with success. A missing or wrong token, or one that no longer
-         *     works, is `invalid_token`, and a grading that has finished
-         *     `grading_closed`. The job carries presigned links, so it is never
-         *     stored on the way.
-         */
-        get: operations["getStepJob"];
-        put?: never;
-        /**
-         * A pipeline reports that it has ended
-         * @description Under the report step's token: the result built from what the steps
-         *     kept and the grading finished, every token of it ended; answered the
-         *     same when said again. A step other than the report is `not_found`.
-         */
-        post: operations["reportStepPipeline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gradings/{grading}/steps/{step}/done": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * A step says its uploads are in
-         * @description Under the step's token: what it uploaded read and kept, or its fault
-         *     noted, and its token ended. Said again, it is answered the same.
-         */
-        post: operations["sayStepDone"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gradings/{grading}/steps/{step}/files/{sha256}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A file the forge serves a step
-         * @description Under the step's token: a file its job names that the forge serves
-         *     itself, by its SHA-256; one its job does not name is `not_found`.
-         */
-        get: operations["getStepFile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gradings/{grading}/steps/{step}/uploads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * A step lists what it will upload
-         * @description Under the step's token: `{"files": {<path>: <link>}}`, each link
-         *     signed for the SHA-256 listed. A list naming a path the step may not
-         *     write, over what it may write, or sent before its job is
-         *     `invalid_callback`. The token is checked before the list is read,
-         *     since the list can be large and the token is not over it.
-         */
-        post: operations["listStepUploads"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1671,27 +1552,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/draft-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The runs a draft's repeat makes
-         * @description Every combination of the draft's tuples, as a save makes the runs,
-         *     for the task's cards while the organiser edits. Nothing is saved.
-         */
-        post: operations["listTaskDraftRuns"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/files/{path}": {
         parameters: {
             query?: never;
@@ -1716,23 +1576,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/files/{path}/rollback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Write a file back as it was at an older version */
-        post: operations["rollBackTaskFile"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/gradings": {
         parameters: {
             query?: never;
@@ -1743,9 +1586,8 @@ export interface paths {
         /**
          * The task's gradings, newest first
          * @description At most `limit` of the task's gradings, newest first, each as the feed
-         *     gives it, with who submitted it. One whose run did not begin, did not
-         *     report by its deadline, or was lost by the CI reads as `system_error`
-         *     with the reason in `error`, whatever its row still says.
+         *     gives it, with who submitted it. One that ended with no result reads as
+         *     `system_error` with the reason in `error`.
          */
         get: operations["listGradings"];
         put?: never;
@@ -2378,6 +2220,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The task request at the head
+         * @description Read back from `task.yaml` and `grade.yml`, with the token a save
+         *     of them carries.
+         */
+        get: operations["getTaskRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/results/hide": {
         parameters: {
             query?: never;
@@ -2417,8 +2280,7 @@ export interface paths {
         /**
          * Release a task's results
          * @description From now on every entrant is shown what the task's `show` lists under
-         *     `after_release`, and gradings made from now on run those runs first. Without
-         *     `confirm`, nothing changes and the answer is `confirmation_required`
+         *     `after_release`. Without `confirm`, nothing changes and the answer is `confirmation_required`
          *     with `action` `release` and, as its detail, what becomes visible, to
          *     whom, and that it can be taken back. A task already released answers as
          *     it stands. A task with no publication is `not_found`. The answer is
@@ -2533,23 +2395,6 @@ export interface paths {
          *     group's last test or a file an input names keeps the save as a draft.
          */
         post: operations["saveTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The settings as values */
-        get: operations["readTaskSettings"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2801,17 +2646,16 @@ export interface paths {
         };
         /**
          * The inputs of the workflow the task names
-         * @description The workflow `task.yaml` names as it is saved now, a draft included,
-         *     with each input it declares, in the workflow's order. A workflow
-         *     declares no defaults; an entrant input's `default` is the task's own. A
-         *     `task.yaml` that is missing or does not read, names no workflow or one
-         *     that cannot be read answers with `problem`, the reason, and no inputs,
+         * @description The workflow the task request names as it is saved now, a draft
+         *     included, with each input it declares, in the workflow's order. A
+         *     workflow declares no defaults; an entrant input's `default` is the
+         *     task's own. A request that names no workflow or one that cannot be
+         *     read answers with `problem`, the reason, and no inputs,
          *     so the form can mend it. Either way `graded` says whether the task has a
          *     graded submission, and `newer` names the workflow's latest version when
          *     it comes after the one the task names, which the task keeps until it is
          *     saved naming another. `text_values` names the values that give text, in
-         *     the file's order, null when the settings cannot be read; a workflow
-         *     output stays a number.
+         *     the file's order; a workflow output stays a number.
          */
         get: operations["getTaskWorkflowForm"];
         put?: never;
@@ -3126,8 +2970,8 @@ export interface paths {
         };
         /**
          * The workflows one may read
-         * @description The caller's own, their orgs', those shared with them and the public
-         *     ones, by owner and then name, each saying whether they may edit it.
+         * @description The caller's own, their orgs' and the platform's, by owner and then
+         *     name, each saying whether they may edit it.
          */
         get: operations["listWorkflows"];
         put?: never;
@@ -3152,8 +2996,7 @@ export interface paths {
         };
         /**
          * A workflow as its page shows it
-         * @description Its visibility, versions and whether the caller may edit it; for one
-         *     who may, who reads it.
+         * @description Its versions and whether the caller may edit it.
          */
         get: operations["getWorkflow"];
         put?: never;
@@ -3172,17 +3015,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The draft as values
-         * @description For the person it is named for or a manager of its org: its values
-         *     with the token a save carries, or why it does not read and its text.
+         * The draft's request
+         * @description Its request, read back from `main.yml` and `values.yaml`, with the
+         *     token a save carries, which covers both.
          */
         get: operations["getWorkflowDraft"];
         /**
          * Save the draft
-         * @description Write `workflow.yaml` and the file changes together, problems and all:
-         *     the values into the file as it is, keeping its comments, or the whole
-         *     text. Each file carries its token; a conflict writes nothing, and values
-         *     that cannot be written into the file are `invalid_definition`.
+         * @description Build `main.yml` and `values.yaml` from the request and write them
+         *     with the file changes together, problems and all. A step id, `use`,
+         *     port or file name, or output name `main.yml` can't hold is
+         *     `invalid_definition` at its path, and a change to `values.yaml` is
+         *     `invalid_inputs`. Each carries its token; a conflict or a refusal
+         *     writes nothing.
          */
         put: operations["saveWorkflow"];
         post?: never;
@@ -3279,27 +3124,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{owner}/{name}/readers/{username}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Share it with a person
-         * @description `conflict` while the workflow is public, which everyone reads.
-         */
-        put: operations["shareWorkflow"];
-        post?: never;
-        /** Take a person's read away */
-        delete: operations["unshareWorkflow"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/workflows/{owner}/{name}/tree": {
         parameters: {
             query?: never;
@@ -3390,9 +3214,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The definition at a version
-         * @description Its text and its values. Read as the caller: `not_found` when there is
-         *     no such version or they may not read it.
+         * The request at a version
+         * @description Its request, read back from `main.yml` and `values.yaml`. Read as
+         *     the caller: `not_found` when there is no such version or they may not
+         *     read it.
          */
         get: operations["getWorkflowVersion"];
         put?: never;
@@ -3467,23 +3292,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/workflows/{owner}/{name}/visibility": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Make it private, shared or public */
-        put: operations["setWorkflowVisibility"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/workflows/check": {
         parameters: {
             query?: never;
@@ -3494,12 +3302,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Check a definition on its own
-         * @description Every problem a version of the definition, given as values or as
-         *     text, would be refused for, each at its place in the file, against the
-         *     primitives its steps use as the caller reads them. Nothing is written.
-         *     Given `owner` and `name`, a draft that would hold that workflow is
-         *     refused, and the problem carries `step`.
+         * Check a request on its own
+         * @description Every problem a version of the request would be refused for, each
+         *     at its place in the request, against the primitives its steps use as
+         *     the caller reads them. Nothing is written. Given `owner` and `name`, a
+         *     draft that would hold that workflow is refused, and the problem carries
+         *     `step`.
          */
         post: operations["checkWorkflow"];
         delete?: never;
@@ -3770,13 +3578,6 @@ export interface components {
             unit: string | null;
         };
         /**
-         * CallbackAnswer
-         * @description Where the grading stands once its run's report is taken.
-         */
-        CallbackAnswer: {
-            status: components["schemas"]["GradingStatus"];
-        };
-        /**
          * CancelRequest
          * @description Why staff end the submission, a sentence its contestant reads.
          */
@@ -3872,24 +3673,21 @@ export interface components {
         ChangeKind: "regraded" | "new" | "running" | "failed" | "over_limit";
         /**
          * CheckDefinition
-         * @description A `workflow.yaml` to check as a version would be, writing nothing:
-         *     its `values`, or its text in `content`, one of the two. `owner` and
-         *     `name`, when both are given, name the workflow this is a draft of, so a
-         *     draft that would hold that workflow is refused.
+         * @description A workflow request to check as a version would be, writing nothing.
+         *     `owner` and `name`, when both are given, name the workflow this is a
+         *     draft of, so a draft that would hold that workflow is refused.
          */
         CheckDefinition: {
-            /** Content */
-            content?: string | null;
             /** Name */
             name?: string | null;
             /** Owner */
             owner?: string | null;
             /** Paths */
             paths?: string[] | null;
-            /** Values */
-            values?: {
+            /** Request */
+            request: {
                 [key: string]: unknown;
-            } | null;
+            };
         };
         /**
          * Checked
@@ -4202,7 +4000,7 @@ export interface components {
         };
         /**
          * DefinitionProblem
-         * @description One problem: where in `workflow.yaml`, as its keys and list indices,
+         * @description One problem: where in the request, as its keys and list indices,
          *     such as `["steps", 1, "with", "binary"]`, empty for the file as a whole,
          *     and what is wrong there. `step` is the flat step a problem inside a box
          *     belongs to, when the path can only name the box; none otherwise.
@@ -4227,41 +4025,6 @@ export interface components {
             held_back: string[];
             /** Version */
             version: string;
-        };
-        /**
-         * DraftRun
-         * @description One run of a draft: the titles of its tuples and the values the task
-         *     gives it, by input; a value the entrant gives is left out.
-         */
-        DraftRun: {
-            /** Cells */
-            cells: {
-                [key: string]: unknown;
-            };
-            /** Titles */
-            titles: string[];
-        };
-        /**
-         * DraftRuns
-         * @description The runs a draft's `repeat` makes, the first axis outermost, none
-         *     when there would be more than a task may have; their `count`; and each
-         *     axis's own tuples as runs, in the draft's order.
-         */
-        DraftRuns: {
-            /** Axes */
-            axes: components["schemas"]["DraftRun"][][];
-            /** Count */
-            count: number;
-            /** Runs */
-            runs: components["schemas"]["DraftRun"][];
-        };
-        /**
-         * DraftRunsRequest
-         * @description A task's draft `repeat`, as its settings' values give it.
-         */
-        DraftRunsRequest: {
-            /** Repeat */
-            repeat: unknown[];
         };
         /**
          * Entered
@@ -4441,9 +4204,8 @@ export interface components {
         /**
          * FileChange
          * @description One file of a save, with the token it was read with: typed as
-         *     `content`, uploaded for this path as `upload`, `task.yaml` given as its
-         *     form's `values` (as `Settings` gives them), or removed with `remove:
-         *     true`, exactly one of the four. The token is null for a file the save
+         *     `content`, uploaded for this path as `upload`, or removed with `remove:
+         *     true`, exactly one of the three. The token is null for a file the save
          *     creates, and a removal always carries one. Removing a folder, such as a
          *     test, is removing each file under it, named one by one.
          */
@@ -4467,10 +4229,6 @@ export interface components {
             token: string | null;
             /** Upload */
             upload?: string | null;
-            /** Values */
-            values?: {
-                [key: string]: unknown;
-            } | null;
         };
         /**
          * FileContent
@@ -4561,8 +4319,6 @@ export interface components {
             /** Cancel Reason */
             cancel_reason: string | null;
             change: components["schemas"]["RegradeChange"] | null;
-            /** Deadline At */
-            deadline_at: string | null;
             /** Dispatched At */
             dispatched_at: string | null;
             /** Error */
@@ -4609,11 +4365,12 @@ export interface components {
          * GradingStatus
          * @description Where one grading stands. `queued` waits for its run to be started,
          *     which happens as soon as the request that made it commits; `dispatched`
-         *     is held by the CI, waiting for a machine or checking out; `running` has
-         *     had a step ask for its job. It ends `done` with a result,
-         *     `system_error`, a grading that failed for a reason of the platform's,
-         *     never a grade: its run could not be started, or did not report before
-         *     its deadline; `cancelled`, by staff ending one in `system_error`, or
+         *     is held by the CI, waiting for a machine; `running` has had a job of its
+         *     run taken by a machine. It ends `done` with a result, `system_error`, a
+         *     grading that failed for a reason of the platform's, never a grade: its
+         *     run could not be started, never began, is gone, or a step of it gave
+         *     nothing or what it gave did not read;
+         *     `cancelled`, by staff ending one in `system_error`, or
          *     by a rejudge replacing one still being graded; or `over_limit`, made to
          *     grade a delayed submission again and ended at once, run by nothing,
          *     since its entrant had no room left under the task's `submissions.max`.
@@ -4729,7 +4486,7 @@ export interface components {
          *     `type`, its `label`, the task's, else its key, the `options` of an enum,
          *     the `default` a value takes when it is left out, `min` and `max` of a
          *     number, exactly, `max_size`, the most its files may total in bytes, and
-         *     `parts`, on an input given once per tuple. A number input's default is
+         *     `parts`, on an input given in parts. A number input's default is
          *     served as its exact digits, as its bounds are. The submit panel shows
          *     one field or drop zone per input.
          */
@@ -4758,7 +4515,7 @@ export interface components {
         };
         /**
          * InputPart
-         * @description One part of an input given once per tuple: the tuple's title, and the
+         * @description One part of an input given in parts: the title on its form, and the
          *     most that part may hold, in bytes.
          */
         InputPart: {
@@ -5849,7 +5606,8 @@ export interface components {
          * @description A save that published: the new publication's number among the task's,
          *     whether it changed how the task grades, and what, the notes the save
          *     makes of the task beside publishing it, how many submissions it
-         *     `regraded`, queued to be graded again against it, and what it did,
+         *     `regraded`, queued to be graded again against it, and `rescored`,
+         *     scored again without grading, and what it did,
          *     `effect`, in the words the question before a save in a running contest
          *     uses. `check` is `checking` while the new publication is checked before
          *     it takes over, as is a save of the same files that checks a refused one
@@ -5873,6 +5631,8 @@ export interface components {
             regrade: string | null;
             /** Regraded */
             regraded: number;
+            /** Rescored */
+            rescored: number;
         };
         /**
          * PutBack
@@ -5961,14 +5721,6 @@ export interface components {
             count: number;
             /** Per */
             per: number;
-        };
-        /**
-         * Reader
-         * @description Someone a workflow is shared with, by their username.
-         */
-        Reader: {
-            /** Username */
-            username: string;
         };
         /** Ready */
         Ready: {
@@ -6131,6 +5883,18 @@ export interface components {
             regrade: string | null;
         };
         /**
+         * RequestChange
+         * @description The whole task request a save writes, with the token it was read with.
+         */
+        RequestChange: {
+            /** Request */
+            request: {
+                [key: string]: unknown;
+            };
+            /** Token */
+            token: string;
+        };
+        /**
          * Result
          * @description The attempt of a submission's grading that counts, as its contestant
          *     sees it: the latest that finished with a result, as the leaderboards
@@ -6274,9 +6038,9 @@ export interface components {
         Role: "admin" | "manager" | "observer";
         /**
          * RollbackFile
-         * @description Write the file as it was at `version` back as a new change, `token`
-         *     being the one of the file as it is now, and, for a task, `confirm`,
-         *     `asked` and `keep_as_draft` doing what they do for a save.
+         * @description Write a contest's file as it was at `version` back as a new change,
+         *     `token` being the one of the file as it is now, and `confirm` and
+         *     `asked` doing what they do for a write.
          */
         RollbackFile: {
             /** Asked */
@@ -6286,11 +6050,6 @@ export interface components {
              * @default false
              */
             confirm: boolean;
-            /**
-             * Keep As Draft
-             * @default false
-             */
-            keep_as_draft: boolean;
             /** Message */
             message?: string | null;
             /** Token */
@@ -6371,11 +6130,12 @@ export interface components {
          * RunShown
          * @description One run of a grading as its entrant sees it: the entry of `show`
          *     that shows it, by its `of`, a group, `all` or `first_not_passed`, its
-         *     place there from 1 ("Test 3"), one tuple per axis with the inputs the
-         *     entry names, and of its result only the fields the entry names: its
-         *     verdict, `passed`, 1 when that is `accepted`, the numbers its steps
-         *     reported, each by its title and unit, exactly, and its texts, with the
-         *     `label` and `message`, null when not named or no step wrote one. A run
+         *     place there from 1 ("Test 3"), its `key`, the inputs of its test the
+         *     entry names, a file as `{"file": <path>}`, and of its result only the
+         *     fields the entry names: its verdict, `passed`, 1 when that is
+         *     `accepted`, the numbers its steps reported, each by its title and unit,
+         *     exactly, and its texts, with the `label` and `message`, null when not
+         *     named or no step wrote one. A run
          *     two entries show is shown under each; a run no entry shows is never
          *     shown, even when a value shown reads it. `first_not_passed` shows, at
          *     place 1, the first run in the task's order whose `passed` is not 1,
@@ -6396,6 +6156,10 @@ export interface components {
             group: string;
             /** Id */
             id: string | null;
+            /** Key */
+            key: {
+                [key: string]: unknown;
+            };
             label: components["schemas"]["TextRef"] | null;
             labelled: components["schemas"]["RunPlace"] | null;
             message: components["schemas"]["TextRef"] | null;
@@ -6415,8 +6179,6 @@ export interface components {
             texts: {
                 [key: string]: components["schemas"]["TextRef"];
             };
-            /** Tuples */
-            tuples: components["schemas"]["RunTuple"][];
             /** Verdict */
             verdict: ("accepted" | "wrong_answer" | "time_limit" | "memory_limit" | "output_limit" | "runtime_error" | "compile_error" | "skipped" | "system_error") | null;
         };
@@ -6440,20 +6202,6 @@ export interface components {
             schema_version: 6;
             /** Staff */
             staff: components["schemas"]["StaffNote"][];
-        };
-        /**
-         * RunTuple
-         * @description One axis of a run: its title, null when that tuple has none, and the
-         *     columns of that axis the reader is shown, each only when the run's
-         *     entry in `show` names it among its fields, a file as `{"file": <path>}`.
-         */
-        RunTuple: {
-            /** Key */
-            key: {
-                [key: string]: unknown;
-            };
-            /** Title */
-            title: string | null;
         };
         /**
          * RunValue
@@ -6522,22 +6270,20 @@ export interface components {
         /**
          * SaveDraft
          * @description A draft to write over the one read with `token`, or to create when
-         *     the token is none: `values` written into `workflow.yaml` as it is, or,
-         *     for a draft that does not read, `content`, its whole text; one of the
-         *     two. `changes` writes its own files in the same commit. Whatever it
-         *     holds saves, problems and all.
+         *     the token is none: the whole request, which forge builds `main.yml` and
+         *     `values.yaml` from. `changes` writes its own files in the same commit.
+         *     Whatever it holds saves, problems and all, but for a name `main.yml`
+         *     can't hold.
          */
         SaveDraft: {
             /** Changes */
             changes?: components["schemas"]["FileChange"][];
-            /** Content */
-            content?: string | null;
+            /** Request */
+            request: {
+                [key: string]: unknown;
+            };
             /** Token */
             token: string | null;
-            /** Values */
-            values?: {
-                [key: string]: unknown;
-            } | null;
         };
         /**
          * SaveEffect
@@ -6561,7 +6307,8 @@ export interface components {
         };
         /**
          * SaveRequest
-         * @description The files a save writes, several at once. `keep_as_draft` writes them
+         * @description The files a save writes, several at once, and the task `request`
+         *     when it changes. `keep_as_draft` writes them
          *     as a draft that says what it held back and publishes nothing, on any
          *     save. Otherwise, while the task's contest runs, `confirm` publishes a
          *     save, which every save that would publish something new needs then; an
@@ -6589,6 +6336,7 @@ export interface components {
             keep_as_draft: boolean;
             /** Message */
             message?: string | null;
+            request?: components["schemas"]["RequestChange"] | null;
         };
         /**
          * ScopeNames
@@ -6651,10 +6399,9 @@ export interface components {
         };
         /**
          * Settings
-         * @description A contest's or a task's settings as their form reads them: the
-         *     settings file's data as plain values, its leaderboards, their columns
-         *     and a task's scoring groups and values as lists of named entries, with
-         *     the token a save presents back. When the file does not read as
+         * @description A contest's settings as their form reads them: `contest.yaml`'s data
+         *     as plain values, its leaderboards and their columns as lists of named
+         *     entries, with the token a save presents back. When the file does not read as
          *     settings, `values` is null and `unreadable` says why; a file not there
          *     yet has empty values and no token.
          */
@@ -6669,14 +6416,6 @@ export interface components {
             } | null;
             /** Version */
             version: string | null;
-        };
-        /**
-         * SetVisibility
-         * @description Private, shared or public. Private and public empty the list of
-         *     readers; shared keeps it.
-         */
-        SetVisibility: {
-            visibility: components["schemas"]["Visibility"];
         };
         /**
          * ShownFile
@@ -6912,7 +6651,7 @@ export interface components {
          * SubmittedFileInput
          * @description What one input of a submission was: its files, or the value
          *     given, a number as its exact decimal digits; or, for an input given
-         *     once per tuple, its `parts` by number from "1", only the parts given,
+         *     in parts, its `parts` by number from "1", only the parts given,
          *     its own `files` empty and `value` null, and `parts` null on any other.
          *     It is read leniently from the submission's `submission.json`: a member
          *     of the wrong type is left out rather than failing the answer.
@@ -7139,20 +6878,38 @@ export interface components {
             visible: boolean;
         };
         /**
+         * TaskRequest
+         * @description The task request at the head, which forge builds the task's
+         *     Forgejo files and `task.yaml` from, with the token a save carries back
+         *     and the version it was read at.
+         */
+        TaskRequest: {
+            /** Request */
+            request: {
+                [key: string]: unknown;
+            };
+            /** Token */
+            token: string;
+            /** Version */
+            version: string;
+        };
+        /**
          * TaskRun
          * @description A run whose inputs the task's `show` shows now, before any
          *     submission: the entry's `of`, a group or `all`, its place there from 1,
-         *     and one tuple per axis with its title and the inputs the entry names, a
+         *     and its `key`, the inputs of its test the entry names, a
          *     number or text as it is and a file or folder as `{"file": <path>}` or
          *     `{"folder": <path>}`.
          */
         TaskRun: {
             /** Group */
             group: string;
+            /** Key */
+            key: {
+                [key: string]: unknown;
+            };
             /** Place */
             place: number;
-            /** Tuples */
-            tuples: components["schemas"]["RunTuple"][];
         };
         /**
          * TaskStanding
@@ -7295,9 +7052,12 @@ export interface components {
          * TreeEntry
          * @description One entry of a folder, as the forge lists it (`forge.api.files.
          *     TreeEntry`), with `href`, where the download door serves a file, as
-         *     `FileContent` says; null for a folder.
+         *     `FileContent` says; null for a folder. `forge` marks a file or folder
+         *     forge writes itself, which is read but never changed or removed.
          */
         TreeEntry: {
+            /** Forge */
+            forge: boolean;
             /** Href */
             href: string | null;
             kind: components["schemas"]["EntryKind"];
@@ -7441,24 +7201,15 @@ export interface components {
         };
         /**
          * VersionContent
-         * @description A workflow's `workflow.yaml` at one version: its text, and its plain
-         *     values, or null with why it does not read in `unreadable`.
+         * @description A workflow's request at one version, read back from its `main.yml`
+         *     and `values.yaml`.
          */
         VersionContent: {
-            /** Content */
-            content: string;
-            /** Unreadable */
-            unreadable: string | null;
-            /** Values */
-            values: {
+            /** Request */
+            request: {
                 [key: string]: unknown;
-            } | null;
+            };
         };
-        /**
-         * Visibility
-         * @enum {string}
-         */
-        Visibility: "private" | "shared" | "public";
         /**
          * WayKind
          * @description How a member came into their entrant: by the contest's invite way, by
@@ -7496,39 +7247,33 @@ export interface components {
         };
         /**
          * WorkflowDraft
-         * @description A workflow's draft: its `workflow.yaml` as plain values, with the
-         *     token a save carries back, none for a file not there yet. When the file
-         *     does not read as values, `values` is null, `unreadable` says why and
-         *     `content` is its text; otherwise `content` is null. `revision` names
-         *     the saved repository, including its files, for publishing exactly that
-         *     save.
+         * @description A workflow's draft: its request as its `main.yml` and `values.yaml`
+         *     hold it, with the token a save carries back, one for both, none for a
+         *     workflow not saved yet.
+         *     `revision` names the saved repository, including its files, for
+         *     publishing exactly that save.
          */
         WorkflowDraft: {
-            /** Content */
-            content: string | null;
+            /** Request */
+            request: {
+                [key: string]: unknown;
+            };
             /** Revision */
             revision: string | null;
             /** Token */
             token: string | null;
-            /** Unreadable */
-            unreadable: string | null;
-            /** Values */
-            values: {
-                [key: string]: unknown;
-            } | null;
         };
         /**
          * WorkflowForm
          * @description What the task form is built from: the workflow the task's `task.yaml`
          *     names, as written, and the inputs it declares, in the order the
          *     workflow gives them, or `problem`, the reason there are none: no
-         *     `task.yaml` or one that does not read as YAML, no workflow named, or one
-         *     that cannot be read or is in an old form; `graded`, whether the task has
+         *     workflow named, or one that cannot be read or is in an old form;
+         *     `graded`, whether the task has
          *     a graded submission; and `newer`, the workflow's latest version when it
          *     comes after the one the task names, which the task keeps until someone
          *     saves it naming another (Task 10.6.5). `text_values` names the values
-         *     that give text, in the file's order, none when the settings cannot be
-         *     read; a workflow output stays a number. `limits` are what a task
+         *     that give text, in the file's order; a workflow output stays a number. `limits` are what a task
          *     allows when its `task.yaml` sets none, for the form to show.
          */
         WorkflowForm: {
@@ -7554,16 +7299,19 @@ export interface components {
             newer: string | null;
             /** Problem */
             problem: string | null;
-            /** Text Values */
-            text_values: string[] | null;
+            /**
+             * Text Values
+             * @default []
+             */
+            text_values: string[];
             /** Workflow */
             workflow: string | null;
             yanked: components["schemas"]["Yanked"] | null;
         };
         /**
          * WorkflowItem
-         * @description A workflow a person may read: its visibility, its versions in natural
-         *     order, and whether they may edit it.
+         * @description A workflow a person may read: its versions in natural order, and
+         *     whether they may edit it.
          */
         WorkflowItem: {
             /**
@@ -7579,34 +7327,6 @@ export interface components {
             owner: string;
             /** Versions */
             versions: string[];
-            visibility: components["schemas"]["Visibility"];
-            /** Yanked */
-            yanked: {
-                [key: string]: components["schemas"]["YankMark"];
-            };
-        };
-        /**
-         * WorkflowPage
-         * @description A workflow as its page shows it. For someone who may edit it,
-         *     `readers`, the usernames it is shared with; for anyone else, none.
-         */
-        WorkflowPage: {
-            /**
-             * Description
-             * @default
-             */
-            description: string;
-            /** Editable */
-            editable: boolean;
-            /** Name */
-            name: string;
-            /** Owner */
-            owner: string;
-            /** Readers */
-            readers: string[];
-            /** Versions */
-            versions: string[];
-            visibility: components["schemas"]["Visibility"];
             /** Yanked */
             yanked: {
                 [key: string]: components["schemas"]["YankMark"];
@@ -7934,40 +7654,6 @@ export interface operations {
             };
         };
     };
-    answerCiConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The CI's question, signed over these exact bytes. */
-        requestBody: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description The run's configuration, in the media type forge gives. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     listMyContests: {
         parameters: {
             query?: never;
@@ -8014,187 +7700,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getStepJob: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grading: string;
-                step: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The runner's `job.schema.json`. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description Nothing is left for the step to do. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    reportStepPipeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grading: string;
-                step: string;
-            };
-            cookie?: never;
-        };
-        /** @description `{}`, from the pipeline's report step. */
-        requestBody: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallbackAnswer"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    sayStepDone: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grading: string;
-                step: string;
-            };
-            cookie?: never;
-        };
-        /** @description `{}`. */
-        requestBody: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getStepFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grading: string;
-                sha256: string;
-                step: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The file, by its SHA-256. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listStepUploads: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                grading: string;
-                step: string;
-            };
-            cookie?: never;
-        };
-        /** @description `{"files": [{"path", "sha256", "size"}]}`. */
-        requestBody: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description A presigned PUT for each file listed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */
             default: {
@@ -10821,43 +10326,6 @@ export interface operations {
             };
         };
     };
-    listTaskDraftRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contest: string;
-                org: string;
-                task: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftRunsRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftRuns"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     readTaskFile: {
         parameters: {
             query?: {
@@ -10910,44 +10378,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WriteTaskFile"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Published"] | components["schemas"]["Draft"] | components["schemas"]["Preparing"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    rollBackTaskFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contest: string;
-                org: string;
-                path: string;
-                task: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RollbackFile"];
             };
         };
         responses: {
@@ -12176,6 +11606,39 @@ export interface operations {
             };
         };
     };
+    getTaskRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contest: string;
+                org: string;
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRequest"];
+                };
+            };
+            /** @description An error, as an RFC 9457 problem document. `code` names it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     hideTaskResults: {
         parameters: {
             query?: never;
@@ -12413,39 +11876,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Published"] | components["schemas"]["Draft"] | components["schemas"]["Preparing"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    readTaskSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                contest: string;
-                org: string;
-                task: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settings"];
                 };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */
@@ -13414,7 +12844,7 @@ export interface operations {
                 org?: string | null;
                 page?: number;
                 q?: string;
-                scope?: ("mine" | "orgs" | "public") | null;
+                scope?: ("mine" | "orgs") | null;
             };
             header?: never;
             path?: never;
@@ -13524,7 +12954,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkflowPage"];
+                    "application/json": components["schemas"]["WorkflowItem"];
                 };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */
@@ -13867,74 +13297,6 @@ export interface operations {
             };
         };
     };
-    shareWorkflow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The workflow's name under its owner */
-                name: string;
-                /** @description An org's name or a person's username */
-                owner: string;
-                username: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Reader"];
-                };
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    unshareWorkflow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The workflow's name under its owner */
-                name: string;
-                /** @description An org's name or a person's username */
-                owner: string;
-                username: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     listWorkflowFiles: {
         parameters: {
             query?: {
@@ -14243,42 +13605,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description An error, as an RFC 9457 problem document. `code` names it. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    setWorkflowVisibility: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The workflow's name under its owner */
-                name: string;
-                /** @description An org's name or a person's username */
-                owner: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetVisibility"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             204: {

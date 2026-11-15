@@ -1,11 +1,11 @@
 import { specCatalogue } from '../src/test/catalogue';
-import { draftRunsOf } from '../src/test/draft-runs';
-import { taskValuesOf } from '../src/test/task-values';
+import { requestOf } from '../src/test/task-values';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
 import {
   contestValuesOf,
   settingsOf,
+  taskRequestOf,
   workflowDraftOf,
   workflowVersionOf,
 } from './settings';
@@ -55,10 +55,10 @@ async function stubOrganiserApi(page: Page) {
     /** The contest's settings as last saved, or none while `contestYaml` holds them. */
     contestValues: null as Record<string, unknown> | null,
     contestSaves: 0,
-    taskYaml:
+    /** The task's request as last saved. */
+    taskRequest: requestOf(
       'name: Sum\nworkflow: unicon/classic@v6\ninputs:\n  submission: {entrant: {label: Your solution}}\n  language: {entrant: {options: [python]}}\n  time_limit: 2\n  memory_limit: 256\n',
-    /** The task's settings as last saved, or none while `taskYaml` holds them. */
-    taskValues: null as Record<string, unknown> | null,
+    ),
     taskSaves: [] as unknown[],
     /** How many gradings failed and wait, as the queue counts them. */
     failed: 0,
@@ -105,7 +105,6 @@ async function stubOrganiserApi(page: Page) {
         name: 'classic',
         versions: ['v6'],
         editable: false,
-        visibility: 'public',
       },
     ] satisfies Schemas['WorkflowItem'][]),
   );
@@ -253,7 +252,7 @@ async function stubOrganiserApi(page: Page) {
             place: 1,
             id: null,
             dropped: false,
-            tuples: [{ title: 'Sample 1', key: {} }],
+            key: {},
             verdict: 'accepted',
             passed: null,
             reports: [],
@@ -318,7 +317,7 @@ async function stubOrganiserApi(page: Page) {
         ],
         graded: false,
         yanked: null,
-        text_values: null,
+        text_values: [],
         limits: { max: 50, count: 1, per: 30 },
       } satisfies Schemas['WorkflowForm']);
     }
@@ -359,24 +358,16 @@ async function stubOrganiserApi(page: Page) {
     if (path === task) return json(route, taskState());
     if (path === `${task}/publications`) return json(route, []);
     if (path === `${task}/history`) return json(route, []);
-    if (path === `${task}/draft-runs` && request.method() === 'POST') {
-      const body = request.postDataJSON() as Schemas['DraftRunsRequest'];
-      return json(route, draftRunsOf(body.repeat));
-    }
-    if (path === `${task}/settings`) {
+    if (path === `${task}/request`) {
       return json(
         route,
-        settingsOf(
-          state.taskValues ?? taskValuesOf(state.taskYaml) ?? {},
-          `token-task-${String(state.published)}`,
-        ),
+        taskRequestOf(state.taskRequest, `token-task-${String(state.published)}`),
       );
     }
     if (path === `${task}/save` && request.method() === 'POST') {
       const body = request.postDataJSON() as Schemas['SaveRequest'];
       state.taskSaves.push(body);
-      const values = body.changes.find((change) => change.path === 'task.yaml')?.values;
-      if (values != null) state.taskValues = values;
+      if (body.request != null) state.taskRequest = body.request.request;
       state.published += 1;
       return json(route, {
         number: state.published,
@@ -386,6 +377,7 @@ async function stubOrganiserApi(page: Page) {
         changes: ['The time limit changes.'],
         notes: [],
         regraded: 0,
+        rescored: 0,
         effect: {
           results_change: false,
           summary: "Nobody's result changes.",
@@ -406,7 +398,7 @@ async function stubOrganiserApi(page: Page) {
           { path: 'task.yaml', kind: 'file', size: 120, upload: null },
           { path: 'tests', kind: 'directory', size: null, upload: null },
         ],
-        tests: [{ path: 'tests/main', kind: 'directory', size: null, upload: null }],
+        runs: [{ path: 'tests/main', kind: 'directory', size: null, upload: null }],
         'tests/main': [
           { path: 'tests/main/1', kind: 'directory', size: null, upload: null },
         ],
@@ -460,16 +452,6 @@ async function stubOrganiserApi(page: Page) {
         version: '3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d',
       });
     }
-    if (path === `${task}/files/task.yaml`) {
-      return json(route, {
-        path: 'task.yaml',
-        encoding: 'utf-8',
-        content: state.taskYaml,
-        token: `token-task-${String(state.published)}`,
-        upload: null,
-        version: '3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d',
-      });
-    }
     if (path === `${task}/files/statement.md`) {
       if (request.method() === 'PUT') {
         state.saved = request.postDataJSON();
@@ -484,9 +466,7 @@ async function stubOrganiserApi(page: Page) {
           effect: {
             results_change: false,
             summary: "Nobody's result changes.",
-            runs_again: [
-              'No submission runs again: the tests and how they run are the same.',
-            ],
+            runs_again: ['No submission runs again: what runs, and how, is the same.'],
             scores: ['No score changes.'],
             reading: ['The statement changes.'],
           },
@@ -636,8 +616,8 @@ test('an organiser sets a task up on its cards and saves them in one save', asyn
   );
   await expect(answer).not.toContainText('It changes how the task grades');
   const [saved] = state.taskSaves as Schemas['SaveRequest'][];
-  expect(saved?.changes.map((change) => change.path)).toEqual(['task.yaml']);
-  expect(saved?.changes[0]?.values).toMatchObject({ inputs: { time_limit: 3 } });
+  expect(saved?.changes).toEqual([]);
+  expect(saved?.request?.request).toMatchObject({ inputs: { time_limit: 3 } });
 });
 
 test('an organiser follows the failed gradings from the contest page', async ({
@@ -685,25 +665,26 @@ test('an organiser ticks the named runs of a group and keeps its shown runs on r
 }) => {
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
-  state.taskYaml += `repeat:
-  - inputs: [input]
-    tuples:
-      - {title: Sample 1, input: samples/1.in}
-      - {input: small/1.in}
+  state.taskRequest = {
+    ...state.taskRequest,
+    ...requestOf(`runs:
+  - {input: samples/1.in}
+  - {input: small/1.in}
 scoring:
   groups:
     samples: {input: samples/1.in}
   show:
     always:
       runs: [{of: samples, fields: [verdict]}]
-`;
+`),
+  };
   await page.goto('/orgs/acme/contests/spring/tasks/sum');
   const groups = page.getByRole('table', { name: 'Groups', exact: true });
   await groups
     .getByRole('checkbox', { name: 'small/1.in in samples', exact: true })
     .check();
   await expect(
-    groups.getByRole('checkbox', { name: 'Sample 1 in samples', exact: true }),
+    groups.getByRole('checkbox', { name: 'samples/1.in in samples', exact: true }),
   ).toBeChecked();
   await groups
     .getByRole('textbox', { name: 'Name of samples', exact: true })
@@ -742,13 +723,15 @@ test('the result flow goes to a value’s only formula and reads its shown setti
 }) => {
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
-  state.taskYaml += `repeat:
-  - inputs: [input]
-    tuples: [{input: sample.in}]
+  state.taskRequest = {
+    ...state.taskRequest,
+    ...requestOf(`runs:
+  - {input: sample.in}
 scoring:
   groups: {samples: {input: sample.in}}
   values: {points: 1}
-`;
+`),
+  };
   await page.goto('/orgs/acme/contests/spring/tasks/sum');
   const result = page.getByRole('list', { name: 'Result', exact: true });
   await expect(result.getByText('points', { exact: true })).toBeVisible();
@@ -777,12 +760,13 @@ scoring:
   );
 });
 
-test('the Runs card pairs files, lines up its cells, and gives a cell to the entrant through its menu', async ({
-  page,
-}) => {
+test('the Runs card pairs files and lines up its cells', async ({ page }) => {
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
-  state.taskYaml += 'repeat:\n  - inputs: [input, answer]\n    tuples: []\n';
+  state.taskRequest = {
+    ...state.taskRequest,
+    ...requestOf('runs:\n  - {input: "", answer: ""}\n'),
+  };
   await page.route(
     /\/api\/v1\/orgs\/acme\/contests\/spring\/tasks\/sum\/files\/1\.(in|ans)$/,
     (route) =>
@@ -851,13 +835,6 @@ test('the Runs card pairs files, lines up its cells, and gives a cell to the ent
     );
   expect(Math.max(...cells) - Math.min(...cells)).toBeLessThan(1);
   expect(Math.max(...cells)).toBeLessThanOrEqual(45);
-  await runs
-    .getByRole('button', { name: 'Actions for row 1 answer', exact: true })
-    .click();
-  await page
-    .getByRole('menuitem', { name: 'The entrant gives this one', exact: true })
-    .click();
-  await expect(runs.getByText('The entrant gives it', { exact: true })).toBeVisible();
 });
 
 test('a new workflow asks only for its owner and name and opens an empty draft', async ({
@@ -878,10 +855,8 @@ test('a new workflow asks only for its owner and name and opens an empty draft',
       json: {
         owner: 'kenny',
         name: 'empty',
-        visibility: 'private',
         versions: [],
         editable: true,
-        readers: [],
       },
     }),
   );
@@ -915,7 +890,9 @@ test('long run paths and report titles stay within the page and their Result row
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
   const path = `tests/${'z'.repeat(240)}/1.in`;
-  state.taskYaml = `name: Islands\nworkflow: unicon/classic@v6\nrepeat:\n  - inputs: [input]\n    tuples: [{input: ${path}}]\nscoring:\n  groups: {samples: {input: ${path}}}\n`;
+  state.taskRequest = requestOf(
+    `name: Islands\nworkflow: unicon/classic@v6\nruns:\n  - {input: ${path}}\nscoring:\n  groups: {samples: {input: ${path}}}\n`,
+  );
   const outputs = Array.from({ length: 12 }, (_, index) => ({
     name: `out_${index}`,
     title: `Detailed report number ${index} from the program being tested`,
@@ -1002,18 +979,18 @@ test('Islands explains formula shapes and inserts a tile without offering its ow
 }) => {
   const state = await stubOrganiserApi(page);
   state.orgMade = true;
-  state.taskYaml =
-    state.taskYaml.replace('name: Sum', 'name: Islands') +
-    `repeat:
-  - inputs: [input]
-    tuples:
-      - {input: small/1.in}
-      - {input: small/2.in}
-      - {input: small/3.in}
+  state.taskRequest = {
+    ...state.taskRequest,
+    name: 'Islands',
+    ...requestOf(`runs:
+  - {input: small/1.in}
+  - {input: small/2.in}
+  - {input: small/3.in}
 scoring:
   groups: {small: {input: [small/1.in, small/2.in, small/3.in]}}
   values: {points: 1}
-`;
+`),
+  };
   await page.route('**/api/v1/workflows/unicon/classic/versions/v6', (route) =>
     route.fulfill({
       json: workflowVersionOf(CLASSIC + 'outputs: {score: 1, time_ms: 1}\n'),
@@ -1109,7 +1086,10 @@ test.describe('a formula tray on a touch screen', () => {
   }) => {
     const state = await stubOrganiserApi(page);
     state.orgMade = true;
-    state.taskYaml += 'scoring: {values: {points: 1}}\n';
+    state.taskRequest = {
+      ...state.taskRequest,
+      ...requestOf('scoring: {values: {points: 1}}\n'),
+    };
     await page.setViewportSize({ width: 760, height: 1000 });
     await page.goto('/orgs/acme/contests/spring/tasks/sum');
     const card = page.getByRole('group', { name: 'Value points', exact: true });

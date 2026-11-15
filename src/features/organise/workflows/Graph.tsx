@@ -232,7 +232,6 @@ function shownValue(seen: Seen, box: Box, port: string): string | null {
       ? null
       : `${refWords(value.ref)}, not drawn`;
   if (value.kind === 'literal') return `= ${JSON.stringify(value.value)}`;
-  if (value.kind === 'text') return `= ${JSON.stringify(value.text)}`;
   if (value.kind === 'mapping' || value.kind === 'list') return null;
   return 'a value no port takes';
 }

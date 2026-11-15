@@ -14,11 +14,12 @@ import { stageInputFiles, stageStoredUpload, type StagedInput } from './input-fi
 import {
   entrantInputs,
   freshKey,
-  perRunEntrant,
+  inParts,
+  partName,
   type CheckDraft,
 } from './scoring-model';
-import { useDraftRuns } from './draft-runs';
-import { inputTitle, type TaskPlace } from './build-data';
+import { inputTitle } from './build-data';
+import type { TaskPlace } from '../files/place';
 import classes from './task.module.css';
 
 const VERDICTS = [
@@ -146,9 +147,8 @@ export function ChecksCard({
     next: (held: string | string[] | undefined) => string | string[],
   ) => void;
 }) {
-  const rows = useDraftRuns(place, values.axes, values.inputs).runs?.runs ?? [];
   const once = entrantInputs(values.inputs);
-  const perRun = perRunEntrant(values.inputs, values.axes);
+  const parted = inParts(values.inputs);
   const field = (
     check: CheckDraft,
     input: InputValues,
@@ -171,7 +171,7 @@ export function ChecksCard({
       onChange={(value) =>
         onSubmit(check.key, input.id, (held) => {
           if (at === null) return value;
-          const list = Array.isArray(held) ? [...held] : rows.map(() => '');
+          const list = Array.isArray(held) ? [...held] : input.parts.map(() => '');
           list[at] = value;
           return list;
         })
@@ -202,19 +202,16 @@ export function ChecksCard({
         >
           <div className={classes.grid}>
             {once.map((input) => field(check, input, titleOf(input, declared), null))}
-            {perRun.flatMap((id) => {
-              const input = values.inputs.find((each) => each.id === id);
-              return input === undefined
-                ? []
-                : rows.map((row, at) =>
-                    field(
-                      check,
-                      input,
-                      `${titleOf(input, declared)}, ${row.title}`,
-                      at,
-                    ),
-                  );
-            })}
+            {parted.flatMap((input) =>
+              input.parts.map((part, at) =>
+                field(
+                  check,
+                  input,
+                  `${titleOf(input, declared)}, ${partName(at + 1, part)}`,
+                  at,
+                ),
+              ),
+            )}
           </div>
           <div className={classes.grid}>
             <FieldBox name={`check-${String(index)}`}>

@@ -13,7 +13,7 @@ import { ShownValue } from '@/ui/number/ShownValue';
 import { RESULTS_AFTER } from '@/ui/number/words';
 import { VerdictBadge } from '@/ui/VerdictBadge';
 import { formatDateTime } from '@/lib/time';
-import { groupsOf, reportLabel, runTitle, shownPath, tupleLine } from './scored-text';
+import { groupsOf, reportLabel, runTitle, shownPath, keyLine } from './scored-text';
 import { RunsTable, type RunColumn } from './RunsTable';
 import { RunInputs, ShownInputs, type ReadFiles } from './ShownInputs';
 import classes from './scored.module.css';
@@ -96,13 +96,11 @@ function OpenText({
   );
 }
 
-/** Whether a run shows any of its inputs: a title, a value or a file. */
+/** Whether a run shows any of its inputs: a value or a file. */
 function hasInputs(run: RunShown): boolean {
   return (
-    tupleLine(run.tuples) !== '' ||
-    run.tuples.some((tuple) =>
-      Object.values(tuple.key).some((value) => shownPath(value) !== null),
-    )
+    keyLine(run.key) !== '' ||
+    Object.values(run.key).some((value) => shownPath(value) !== null)
   );
 }
 

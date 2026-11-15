@@ -4,15 +4,13 @@ import { $api } from '@/api/query';
 import { CardGrid, HubCard } from '@/ui/HubCard';
 import { LeaveGuard } from '@/ui/LeaveGuard';
 import { Page, PageHeader } from '@/ui/Page';
-import { PageLink } from '@/ui/PageLink';
 import { useTaskParams } from '@/lib/route-params';
 import { TASK_SECTIONS, taskSectionPath, type TaskSectionKey } from '@/lib/sections';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TaskStanding, TaskStateLine } from './TaskHeader';
 import { whenDrawn } from '@/ui/anchor';
 import { useOpenedField } from '../contest/opened';
-import { STORED } from '../contest/places';
-import { settingsQuery } from '../files/place';
+import { taskRequestQuery } from '../files/place';
 import { textAt } from '../forms/values';
 import { StatementEditor } from '../forms/StatementEditor';
 import { OrganisersLine } from '../hub/lines';
@@ -42,14 +40,14 @@ const GRID_CARDS: Record<Exclude<TaskSectionKey, 'settings'>, CardLine> = {
   organisers: ({ path }) => <OrganisersLine place={{ kind: 'task', ...path }} />,
 };
 
-/** The task's title, as its settings give it, or its name until they are read. */
+/** The task's title, as its request gives it, or its name until it is read. */
 function TaskTitle({
   place,
 }: {
   place: { kind: 'task'; org: string; contest: string; task: string };
 }) {
-  const settings = useQuery({ ...settingsQuery(place), retry: false });
-  const title = textAt(settings.data?.values ?? {}, ['name']).trim();
+  const request = useQuery({ ...taskRequestQuery(place), retry: false });
+  const title = textAt(request.data?.request ?? {}, ['name']).trim();
   return <>{title === '' ? place.task : title}</>;
 }
 
@@ -106,11 +104,6 @@ export function TaskPage() {
       <PageHeader
         title={<TaskTitle place={place} />}
         meta={<TaskStateLine place={place} />}
-        links={
-          <PageLink to={`${taskSectionPath(org, contest, task, 'settings')}#${STORED}`}>
-            View file
-          </PageLink>
-        }
       />
       <TaskStanding place={place} saving={saving} manager={manager} />
       <TaskBuild

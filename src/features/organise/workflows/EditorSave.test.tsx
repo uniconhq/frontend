@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { afterAnswers, server } from '@/test/server';
-import { CLASSIC, valuesOf, versionOf } from '@/test/workflows';
+import { afterAnswers, problem, server } from '@/test/server';
+import { CLASSIC, valuesOf, versionOf, WORKFLOW_API } from '@/test/workflows';
 import { comeBackToTab, fakeLiveStream, openStream, realLiveStream } from '@/test/live';
 import {
   openEditor,
@@ -145,6 +145,58 @@ describe('saving and publishing a workflow', () => {
       'unicon/diff-check@v2 is not a primitive Unicon knows.',
     );
     expect(backend.state.versions).toEqual([]);
+  });
+
+  it('names the step a refused save’s problem is at, and opens it', async () => {
+    const { user } = openEditor({
+      handlers: [
+        http.put(`${WORKFLOW_API}/draft`, () =>
+          problem(422, 'invalid_definition', {
+            detail: 'The workflow has problems.',
+            errors: [
+              {
+                path: ['steps', 1, 'id'],
+                message: 'A step id is lower case letters, digits, - and _.',
+              },
+            ],
+          }),
+        ),
+      ],
+    });
+
+    await findProblems(/Nothing to fix/);
+    await user.type(screen.getByRole('textbox', { name: 'Description' }), 'x');
+    await user.click(barButton('Save'));
+
+    const refused = await screen.findByRole('alert');
+    expect(refused).toHaveTextContent(
+      'Step check: A step id is lower case letters, digits, - and _.',
+    );
+    await user.click(within(refused).getByRole('button', { name: 'Step check' }));
+    expect(stepPanel('check')).toBeInTheDocument();
+  });
+
+  it('opens the step a refused version’s problem is at, closing the dialog', async () => {
+    const { user } = openEditor({
+      problems: () => [
+        {
+          path: ['steps', 1, 'use'],
+          message: 'unicon/diff-check@v2 is not a primitive Unicon knows.',
+        },
+      ],
+      handlers: [
+        http.post('/api/v1/workflows/check', () => HttpResponse.json({ problems: [] })),
+      ],
+    });
+
+    await findProblems(/Nothing to fix/);
+    await user.click(barButton('Publish version'));
+    const dialog = await findDialog('Publish v1');
+    await user.click(within(dialog).getByRole('button', { name: 'Publish v1' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Step check' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(stepPanel('check')).toBeInTheDocument();
   });
 
   it('publishes a saved draft that checks as the next version', async () => {
@@ -362,7 +414,7 @@ describe('saving and publishing a workflow', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'The workflow kenny/tuned has changed since you opened it.',
       );
-      expect(runOf(backend.state.saves[0]?.values ?? null).stdin).toBe(
+      expect(runOf(backend.state.saves[0]?.request ?? null).stdin).toBe(
         '${{ inputs.answer }}',
       );
       expect(backend.state.saves).toEqual([

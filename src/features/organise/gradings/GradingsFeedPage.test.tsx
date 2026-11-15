@@ -31,7 +31,6 @@ const grading: Grading = {
   dispatched_at: '2026-10-05T10:00:01Z',
   started_at: '2026-10-05T10:00:05Z',
   finished_at: '2026-10-05T10:01:00Z',
-  deadline_at: null,
   cancel_reason: null,
   automatic: false,
   limit: null,

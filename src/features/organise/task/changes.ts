@@ -13,6 +13,7 @@ function held(input: InputValues): string {
     min,
     max,
     maxSize,
+    parts,
     value,
     secret,
     give,
@@ -26,6 +27,7 @@ function held(input: InputValues): string {
     min,
     max,
     maxSize,
+    parts,
     value,
     secret,
     give,
@@ -61,7 +63,7 @@ export function changeLines(
       lines.push(`Inputs: ${name}`);
     }
   }
-  if (JSON.stringify(before.axes) !== JSON.stringify(after.axes)) {
+  if (JSON.stringify(before.runs) !== JSON.stringify(after.runs)) {
     lines.push('Runs');
   }
   if (
@@ -73,6 +75,9 @@ export function changeLines(
   }
   if (JSON.stringify(before.checks) !== JSON.stringify(after.checks)) {
     lines.push('Checks');
+  }
+  if (JSON.stringify(before.toolchains) !== JSON.stringify(after.toolchains)) {
+    lines.push('Toolchains');
   }
   if (
     before.max !== after.max ||
