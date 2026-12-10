@@ -79,7 +79,7 @@ describe("the org's machines", () => {
     expect(row).toHaveTextContent('7.6 GB memory, 4 cores, 38 GB disk');
     expect(row).not.toHaveTextContent('GPU');
     expect(screen.getByRole('row', { name: /machine-3/ })).toHaveTextContent(
-      '7.6 GB memory, 4 cores, 38 GB disk, 1 GPUs, 24.0 GB GPU memory, CUDA 13',
+      '7.6 GB memory, 4 cores, 38 GB disk, 1 GPU of 24564 MB, CUDA 13',
     );
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ` ${LAB}`);
