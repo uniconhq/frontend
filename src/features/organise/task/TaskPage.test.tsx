@@ -619,6 +619,60 @@ describe("the task's publications", () => {
     expect(within(list).getByText('grade.yml added')).toBeVisible();
   });
 
+  it('restores a publication the task is not at as a new save, asked first', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      signedIn,
+      taskState,
+      publicationList,
+      ...repoFiles,
+      http.post(`${TASK_API}/restore`, async ({ request }) => {
+        const body = (await request.json()) as { confirm: boolean };
+        sent.push(body);
+        return body.confirm
+          ? HttpResponse.json({ version: '4d5e', errors: [], held_back: [] })
+          : problem(409, 'confirmation_required', {
+              detail: 'The contest is running. Publish this change now?',
+              changes: [],
+              asked: '2b3c:2',
+            });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${TASK}/publications`);
+
+    const list = await screen.findByRole('list', { name: 'Publications' });
+    // The task is at publication 2, so only publication 1 is offered.
+    expect(
+      await within(list).findByRole('button', { name: 'Restore publication 1' }),
+    ).toBeVisible();
+    expect(
+      within(list).queryByRole('button', { name: 'Restore publication 2' }),
+    ).toBeNull();
+    await user.click(
+      within(list).getByRole('button', { name: 'Restore publication 1' }),
+    );
+    expect(
+      await within(list).findByRole('button', { name: 'Keep as draft' }),
+    ).toBeVisible();
+    await user.click(
+      await within(list).findByRole('button', { name: 'Publish the change' }),
+    );
+
+    expect(await within(list).findByRole('status')).toHaveTextContent(
+      'Saved as a draft.',
+    );
+    expect(sent).toEqual([
+      { version: '1a2b3c4d5e6f7a8b9c0d', confirm: false, keep_as_draft: false },
+      {
+        version: '1a2b3c4d5e6f7a8b9c0d',
+        confirm: true,
+        asked: '2b3c:2',
+        keep_as_draft: false,
+      },
+    ]);
+  });
+
   it('says so when there are none yet', async () => {
     server.use(
       signedIn,

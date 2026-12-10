@@ -2263,6 +2263,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the task as it was at an older version
+         * @description The task's request and files as they were at `version`, saved again
+         *     as a new save with a save's checks and answers: an uploaded file points
+         *     at its old upload, and a file added since is removed. A version the
+         *     task never had is `not_found`.
+         */
+        post: operations["restoreTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/results/hide": {
         parameters: {
             query?: never;
@@ -5956,6 +5979,28 @@ export interface components {
             };
             /** Token */
             token: string;
+        };
+        /**
+         * RestoreRequest
+         * @description Save the task as it was at `version`, a version a publication or a
+         *     draft was saved at, with `confirm`, `asked` and `keep_as_draft` doing
+         *     what they do for a save.
+         */
+        RestoreRequest: {
+            /** Asked */
+            asked?: string | null;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Keep As Draft
+             * @default false
+             */
+            keep_as_draft: boolean;
+            /** Version */
+            version: string;
         };
         /**
          * Result
@@ -11678,6 +11723,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskRequest"];
+                };
+            };
+            /** @description An error, as an RFC 9457 problem document. `code` names it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contest: string;
+                org: string;
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Published"] | components["schemas"]["Draft"] | components["schemas"]["Preparing"];
                 };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */
