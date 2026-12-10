@@ -153,3 +153,4 @@ export type BoxOutput = Schemas['BoxOutput'];
 export type WorkflowDraft = Schemas['WorkflowDraft'];
 /** One problem a version would be refused for, at its path in the values. */
 export type DefinitionProblem = Schemas['DefinitionProblem'];
+export type Pipe = Schemas['Pipe'];

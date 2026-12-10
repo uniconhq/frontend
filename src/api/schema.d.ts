@@ -3372,9 +3372,9 @@ export interface paths {
          * Check a request on its own
          * @description Every problem a version of the request would be refused for, each
          *     at its place in the request, against the primitives its steps use as
-         *     the caller reads them. Nothing is written. Given `owner` and `name`, a
-         *     draft that would hold that workflow is refused, and the problem carries
-         *     `step`.
+         *     the caller reads them, and the pipes its links make. Nothing is
+         *     written. Given `owner` and `name`, a draft that would hold that
+         *     workflow is refused, and the problem carries `step`.
          */
         post: operations["checkWorkflow"];
         delete?: never;
@@ -3773,10 +3773,12 @@ export interface components {
         };
         /**
          * Checked
-         * @description Every problem a version would be refused for; none means it would be
-         *     made.
+         * @description Every problem a version would be refused for, none when it would be
+         *     made, and the pipes the request's links make.
          */
         Checked: {
+            /** Pipes */
+            pipes: components["schemas"]["Pipe"][];
             /** Problems */
             problems: components["schemas"]["DefinitionProblem"][];
         };
@@ -5375,6 +5377,23 @@ export interface components {
             endings: string[];
             /** Most */
             most: number;
+        };
+        /**
+         * Pipe
+         * @description One way of the link at `link` in `links:`: `writer` writes to
+         *     `written`, which `reader` reads from `read`.
+         */
+        Pipe: {
+            /** Link */
+            link: number;
+            /** Read */
+            read: string;
+            /** Reader */
+            reader: string;
+            /** Writer */
+            writer: string;
+            /** Written */
+            written: string;
         };
         /**
          * PlaceMay

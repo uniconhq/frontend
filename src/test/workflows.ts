@@ -312,6 +312,10 @@ const EXEC: PrimitiveInfo = {
             log: port('text', {
               description: 'What the compiler printed for the program, up to 64 KB.',
             }),
+            facts: port('file', {
+              description:
+                "The program's facts and the values it wrote, as one JSON file, for a verdict script to read.",
+            }),
           },
         }),
         links: port('links', {
@@ -321,10 +325,6 @@ const EXEC: PrimitiveInfo = {
         }),
       },
       outputs: {
-        facts: port('file', {
-          description:
-            "Every program's facts and the values it wrote, as one JSON file, for a verdict script to read.",
-        }),
         outcome: port('outcome', {
           reserved: true,
           description:
@@ -425,6 +425,14 @@ export function workflowBackend(
     problems?: (
       values: Values,
     ) => { path: (string | number)[]; message: string; step?: string | null }[];
+    /** The pipes the check says the links make. */
+    pipes?: (values: Values) => {
+      link: number;
+      writer: string;
+      reader: string;
+      written: string;
+      read: string;
+    }[];
     versions?: string[];
   } = {},
 ) {
@@ -464,7 +472,10 @@ export function workflowBackend(
     http.post('/api/v1/workflows/check', async ({ request }) => {
       const body = (await request.json()) as { request: Values };
       state.checks += 1;
-      return HttpResponse.json({ problems: options.problems?.(body.request) ?? [] });
+      return HttpResponse.json({
+        problems: options.problems?.(body.request) ?? [],
+        pipes: options.pipes?.(body.request) ?? [],
+      });
     }),
     http.put(`${WORKFLOW_API}/draft`, async ({ request }) => {
       const body = (await request.json()) as DraftSave;
