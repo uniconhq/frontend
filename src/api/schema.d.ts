@@ -1650,6 +1650,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/gradings/{grading}/score-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a done grading's scoring again, the grading kept
+         * @description The grading, its scoring queued again at the publication it last
+         *     scored against, any of it still open stopped. One that is not done is
+         *     `wrong_status` with its status as `current`; an earlier attempt, or a
+         *     grading with no scoring, is `conflict`.
+         */
+        post: operations["scoreGradingAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/history": {
         parameters: {
             query?: never;
@@ -4349,7 +4372,8 @@ export interface components {
          *     reached the limit of 10 submissions for this task."); null otherwise,
          *     when a retry would grade it. `regrade` is the regrade of many the
          *     attempt belongs to, null for none; `change`, given only on the feed read
-         *     by `regrade`, what that regrade did to the submission.
+         *     by `regrade`, what that regrade did to the submission. `scored` says
+         *     whether the grading has scoring, so staff may score it again.
          */
         Grading: {
             /** Attempt */
@@ -4387,6 +4411,8 @@ export interface components {
             regrade: string | null;
             /** Retry Limit */
             retry_limit: number | null;
+            /** Scored */
+            scored: boolean;
             /** Started At */
             started_at: string | null;
             status: components["schemas"]["GradingStatus"];
@@ -10467,6 +10493,40 @@ export interface operations {
         };
     };
     retryGrading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contest: string;
+                grading: string;
+                org: string;
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grading"];
+                };
+            };
+            /** @description An error, as an RFC 9457 problem document. `code` names it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scoreGradingAgain: {
         parameters: {
             query?: never;
             header?: never;
