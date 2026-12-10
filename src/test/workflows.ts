@@ -1,7 +1,13 @@
 import { http, HttpResponse } from 'msw';
 import { parse } from 'yaml';
 import type { components } from '@/api/schema';
-import type { BoxOutput, WorkflowBox, WorkflowDraft, WorkflowItem } from '@/api/types';
+import type {
+  BoxOutput,
+  DeclaredInput,
+  WorkflowBox,
+  WorkflowDraft,
+  WorkflowItem,
+} from '@/api/types';
 import type { PrimitiveInfo, PortDecl } from '@/features/organise/workflows/primitives';
 import { problem } from './server';
 
@@ -60,9 +66,9 @@ export function valuesOf(text: string): Values {
   return (parse(text, { version: '1.2', schema: 'core' }) ?? {}) as Values;
 }
 
-/** A version as the server answers it: its request. */
-export function versionOf(text: string) {
-  return { request: valuesOf(text) };
+/** A version as the server answers it: its request and the inputs it declares. */
+export function versionOf(text: string, inputs: DeclaredInput[] = []) {
+  return { request: valuesOf(text), inputs };
 }
 
 /** The types the server says a wire into an input port of `type` may carry. */

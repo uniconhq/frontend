@@ -2400,6 +2400,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/show-hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a draft show would hide of what entrants are shown now
+         * @description What the draft `show` hides, or shows later, of what entrants are
+         *     shown now under the publication they are on, the question the save asks
+         *     before it hides anything. A draft that does not read is
+         *     `invalid_definition`, as the preview's. Nothing is saved.
+         */
+        post: operations["readTaskShowHidden"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org}/contests/{contest}/tasks/{task}/show-preview": {
         parameters: {
             query?: never;
@@ -2649,8 +2672,7 @@ export interface paths {
          *     workflow declares no defaults; an entrant input's `default` is the
          *     task's own. A request that names no workflow or one that cannot be
          *     read answers with `problem`, the reason, and no inputs,
-         *     so the form can mend it. Either way `graded` says whether the task has a
-         *     graded submission, and `newer` names the workflow's latest version when
+         *     so the form can mend it. `newer` names the workflow's latest version when
          *     it comes after the one the task names, which the task keeps until it is
          *     saved naming another. `text_values` names the values that give text, in
          *     the file's order, and `value_words` the words of each value that gives
@@ -3622,7 +3644,7 @@ export interface components {
             /** Facts */
             facts: string[];
             /** Languages */
-            languages: string[];
+            languages: components["schemas"]["Language"][];
             /** Leaderboard Facts */
             leaderboard_facts: string[];
             /** Leaderboard Leaves */
@@ -3965,7 +3987,8 @@ export interface components {
          *     each none when it gives none. Who gives it, and whether it repeats, are
          *     the task's (SIMPLER-CORE.md 8), so the form reads each as given once by
          *     the task until it says. A workflow gives no defaults: an entrant input's
-         *     `default` is the task's, in `task.yaml`.
+         *     `default` is the task's, in `task.yaml`. An option of an input that gives
+         *     a program's language is named as a language.
          */
         DeclaredInput: {
             /** Help */
@@ -3975,7 +3998,7 @@ export interface components {
             /** Optional */
             optional: boolean;
             /** Options */
-            options: string[] | null;
+            options: components["schemas"]["Option"][] | null;
             /** Title */
             title: string | null;
             /** Type */
@@ -4520,7 +4543,7 @@ export interface components {
             /** Min */
             min: string | null;
             /** Options */
-            options: string[] | null;
+            options: components["schemas"]["Option"][] | null;
             /** Parts */
             parts: components["schemas"]["InputPart"][] | null;
             /**
@@ -4663,6 +4686,16 @@ export interface components {
          * @enum {string}
          */
         InviteStatus: "pending" | "accepted" | "declined" | "withdrawn";
+        /**
+         * Language
+         * @description A language a program may be written in: its `id` and the `name` shown.
+         */
+        Language: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * Leaderboard
          * @description One leaderboard as the caller reads it: the headers of the columns listed
@@ -5059,6 +5092,17 @@ export interface components {
         OpenInviteRequest: {
             /** Token */
             token: string;
+        };
+        /**
+         * Option
+         * @description One option of an enum input: its `id`, what a submission gives, and
+         *     its `name`, what the form shows, a language by its name.
+         */
+        Option: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * Org
@@ -6349,6 +6393,32 @@ export interface components {
             version: string | null;
         };
         /**
+         * ShowHidden
+         * @description What a draft `show` hides of what entrants are shown now, or shows
+         *     later: values, settings and outputs by name, and each field of a run
+         *     hidden of at least one run. Empty while nothing has been shown.
+         */
+        ShowHidden: {
+            /** Inputs */
+            inputs: string[];
+            /** Outputs */
+            outputs: string[];
+            /** Runs */
+            runs: string[];
+            /** Values */
+            values: string[];
+        };
+        /**
+         * ShowHiddenRequest
+         * @description A draft `show`, as `scoring.show` in `task.yaml` holds it.
+         */
+        ShowHiddenRequest: {
+            /** Show */
+            show: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * ShownFile
          * @description One file of an input `show` shows: its path below the folder, null
          *     for an input that is a file, and the address the download door serves
@@ -6936,10 +7006,17 @@ export interface components {
              */
             release_at: string;
         };
-        /** Toolchain */
+        /**
+         * Toolchain
+         * @description A language's toolchain as people say it: the language's `name`,
+         *     the `tool` picked with its version, and the `version` the task named,
+         *     none for the newest.
+         */
         Toolchain: {
-            /** Picked */
-            picked: string;
+            /** Name */
+            name: string;
+            /** Tool */
+            tool: string;
             /** Version */
             version: string | null;
         };
@@ -7115,9 +7192,12 @@ export interface components {
         /**
          * VersionContent
          * @description A workflow's request at one version, read back from its `main.yml`
-         *     and `values.yaml`.
+         *     and `values.yaml`, and the inputs it declares as a task's form shows
+         *     them, none when the request no longer reads as a workflow.
          */
         VersionContent: {
+            /** Inputs */
+            inputs: components["schemas"]["DeclaredInput"][];
             /** Request */
             request: {
                 [key: string]: unknown;
@@ -7181,9 +7261,8 @@ export interface components {
          * @description What the task form is built from: the workflow the task's `task.yaml`
          *     names, as written, and the inputs it declares, in the order the
          *     workflow gives them, or `problem`, the reason there are none: no
-         *     workflow named, or one that cannot be read or is in an old form;
-         *     `graded`, whether the task has
-         *     a graded submission; and `newer`, the workflow's latest version when it
+         *     workflow named, or one that cannot be read or is in an old form; and
+         *     `newer`, the workflow's latest version when it
          *     comes after the one the task names, which the task keeps until someone
          *     saves it naming another (Task 10.6.5). `text_values` names the values
          *     that give text, in the file's order, and `value_words` the words of each
@@ -7191,11 +7270,6 @@ export interface components {
          *     what a task allows when its `task.yaml` sets none, for the form to show.
          */
         WorkflowForm: {
-            /**
-             * Graded
-             * @default false
-             */
-            graded: boolean;
             /**
              * Inputs
              * @default []
@@ -11794,6 +11868,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Published"] | components["schemas"]["Draft"] | components["schemas"]["Preparing"];
+                };
+            };
+            /** @description An error, as an RFC 9457 problem document. `code` names it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readTaskShowHidden: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contest: string;
+                org: string;
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowHiddenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowHidden"];
                 };
             };
             /** @description An error, as an RFC 9457 problem document. `code` names it. */
