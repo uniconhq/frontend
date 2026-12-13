@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { $api, queryView } from '@/api/query';
 import { useChange } from '@/api/change';
 import type { components } from '@/api/schema';
@@ -38,6 +38,7 @@ export function OrgMachines({ org }: { org: string }) {
   const list = $api.useQuery('get', MACHINES, path);
   const add = $api.useMutation('post', MACHINES);
   const [name, setName] = useState('');
+  const nameField = useRef<HTMLInputElement>(null);
   const [added, setAdded] = useState<NewMachine | null>(null);
   const change = useChange({ reread: () => list.refetch() });
 
@@ -46,7 +47,11 @@ export function OrgMachines({ org }: { org: string }) {
     void change
       .run('add', () => add.mutateAsync({ ...path, body: { name } }))
       .then((done) => {
-        if (!done.ok) return;
+        if (!done.ok) {
+          // The button held the focus until it went busy.
+          nameField.current?.focus();
+          return;
+        }
         setAdded(done.value);
         setName('');
       });
@@ -63,6 +68,7 @@ export function OrgMachines({ org }: { org: string }) {
         <form onSubmit={submit}>
           <Stack>
             <TextInput
+              ref={nameField}
               label="Name"
               description="Such as Lab PC 3 (RTX 4090)."
               value={name}
@@ -78,6 +84,7 @@ export function OrgMachines({ org }: { org: string }) {
         </form>
         {added !== null && (
           <>
+            <BodyText>Added {added.name}.</BodyText>
             <ShownField label="Command">
               <LogText title="Command" text={added.command} />
             </ShownField>

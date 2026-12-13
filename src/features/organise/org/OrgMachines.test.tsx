@@ -72,6 +72,7 @@ describe("the org's machines", () => {
       'sudo python3 setup.py setup',
     );
     expect(sent).toEqual([{ name: ` ${LAB}` }]);
+    expect(screen.getByText(`Added ${LAB}.`)).toBeVisible();
     expect(screen.getByLabelText('Token')).toHaveTextContent('tok-2');
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
     const added = await screen.findByRole('row', { name: /Lab PC 3/ });
@@ -97,6 +98,7 @@ describe("the org's machines", () => {
       'There is already a machine called machine-1. Choose another name.',
     );
     expect(name).toHaveValue('machine-1');
+    expect(name).toHaveFocus();
     expect(screen.queryByLabelText('Token')).not.toBeInTheDocument();
   });
 
