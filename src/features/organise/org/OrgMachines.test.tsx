@@ -4,7 +4,7 @@ import userEvent from '@/test/user-event';
 import { http, HttpResponse } from 'msw';
 import { renderApp } from '@/test/render';
 import { orgMay } from '@/test/may';
-import { server, signedIn } from '@/test/server';
+import { problem, server, signedIn } from '@/test/server';
 import { ORG_API } from '@/test/organiser';
 import type { components } from '@/api/schema';
 
@@ -17,11 +17,16 @@ const STARTED: OrgMachine = {
   online: true,
   spec: { memory_mb: 7812, cores: 4, disk_gb: 38 },
 };
-const NEW: OrgMachine = { id: 2, name: 'machine-2', online: false, spec: null };
+const LAB = 'Lab PC 3 (RTX 4090)';
+const NEW: OrgMachine = { id: 2, name: LAB, online: false, spec: null };
 
-/** The org's machines as the server holds them; `removed` holds each id deleted. */
+/**
+ * The org's machines as the server holds them; `sent` holds each add's body
+ * and `removed` each id deleted.
+ */
 function machinesAt() {
   let listed: OrgMachine[] = [STARTED];
+  const sent: unknown[] = [];
   const removed: number[] = [];
   server.use(
     signedIn,
@@ -29,12 +34,13 @@ function machinesAt() {
       HttpResponse.json({ display_name: null, description: '', may: orgMay('admin') }),
     ),
     http.get(MACHINES, () => HttpResponse.json(listed)),
-    http.post(MACHINES, () => {
+    http.post(MACHINES, async ({ request }) => {
+      sent.push(await request.json());
       listed = [...listed, NEW];
       return HttpResponse.json(
         {
           id: 2,
-          name: 'machine-2',
+          name: LAB,
           command: 'sudo python3 setup.py setup',
           token: 'tok-2',
         },
@@ -47,30 +53,55 @@ function machinesAt() {
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  return removed;
+  return { sent, removed };
 }
 
 describe("the org's machines", () => {
-  it('lists each machine with what it has, and adds one with its command and token', async () => {
-    machinesAt();
+  it('lists each machine with what it has, and adds one under its name with its command and token', async () => {
+    const { sent } = machinesAt();
     renderApp('/orgs/acme/machines');
 
     const row = await screen.findByRole('row', { name: /machine-1/ });
     expect(row).toHaveTextContent('Online');
     expect(row).toHaveTextContent('7.6 GB memory, 4 cores, 38 GB disk');
 
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ` ${LAB}`);
     await userEvent.click(screen.getByRole('button', { name: 'Add machine' }));
 
     expect(await screen.findByLabelText('Command')).toHaveTextContent(
       'sudo python3 setup.py setup',
     );
+    expect(sent).toEqual([{ name: ` ${LAB}` }]);
     expect(screen.getByLabelText('Token')).toHaveTextContent('tok-2');
-    const added = await screen.findByRole('row', { name: /machine-2/ });
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+    const added = await screen.findByRole('row', { name: /Lab PC 3/ });
     expect(added).toHaveTextContent('OfflineNot started yet');
   });
 
+  it("shows the server's refusal of a name, keeping what was typed", async () => {
+    machinesAt();
+    server.use(
+      http.post(MACHINES, () =>
+        problem(409, 'conflict', {
+          detail: 'There is already a machine called machine-1. Choose another name.',
+        }),
+      ),
+    );
+    renderApp('/orgs/acme/machines');
+
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    await userEvent.type(name, 'machine-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Add machine' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is already a machine called machine-1. Choose another name.',
+    );
+    expect(name).toHaveValue('machine-1');
+    expect(screen.queryByLabelText('Token')).not.toBeInTheDocument();
+  });
+
   it('removes a machine once asked', async () => {
-    const removed = machinesAt();
+    const { removed } = machinesAt();
     renderApp('/orgs/acme/machines');
 
     const row = await screen.findByRole('row', { name: /machine-1/ });

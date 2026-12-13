@@ -2830,6 +2830,8 @@ export interface paths {
         /**
          * Add a machine
          * @description The command to run on the machine, and the token it asks for, shown only here.
+         *     `invalid_name` for a name that is empty, too long or not printable;
+         *     `conflict` when another of the org's machines has it, ignoring case.
          */
         post: operations["addMachine"];
         delete?: never;
@@ -3496,6 +3498,14 @@ export interface components {
             name: string | null;
             /** Username */
             username: string;
+        };
+        /**
+         * AddMachine
+         * @description The machine's name, such as `Lab PC 3 (RTX 4090)`.
+         */
+        AddMachine: {
+            /** Name */
+            name: string;
         };
         /**
          * Announcement
@@ -12812,7 +12822,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMachine"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

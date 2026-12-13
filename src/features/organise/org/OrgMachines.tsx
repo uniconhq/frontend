@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { $api, queryView } from '@/api/query';
 import { useChange } from '@/api/change';
 import type { components } from '@/api/schema';
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { SectionTitle } from '@/ui/SectionTitle';
 import { ShownField } from '@/ui/ShownField';
 import { LogText } from '@/ui/LogText';
+import { TextInput } from '@/ui/TextInput';
 import { ErrorBlock } from '@/ui/feedback/ErrorBlock';
 import { Loaded } from '@/ui/feedback/Loaded';
 import { Stack } from '@/ui/layout';
@@ -27,16 +28,29 @@ function specWords(spec: OrgMachine['spec']): string {
 }
 
 /**
- * The org's grading machines: "Add machine" makes one and shows, once, the
- * command to run on it and the token the command asks for; the list shows
- * each machine as the server reads it, with Remove.
+ * The org's grading machines: "Add machine" makes one under the name typed,
+ * as the server takes it, and shows, once, the command to run on it and the
+ * token the command asks for; the list shows each machine as the server
+ * reads it, with Remove.
  */
 export function OrgMachines({ org }: { org: string }) {
   const path = { params: { path: { org } } };
   const list = $api.useQuery('get', MACHINES, path);
   const add = $api.useMutation('post', MACHINES);
+  const [name, setName] = useState('');
   const [added, setAdded] = useState<NewMachine | null>(null);
   const change = useChange({ reread: () => list.refetch() });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void change
+      .run('add', () => add.mutateAsync({ ...path, body: { name } }))
+      .then((done) => {
+        if (!done.ok) return;
+        setAdded(done.value);
+        setName('');
+      });
+  };
 
   return (
     <Stack>
@@ -46,20 +60,22 @@ export function OrgMachines({ org }: { org: string }) {
           Any Linux computer or VM can grade this org’s contests. Run the command on it
           as root, and paste the token when it asks.
         </BodyText>
-        <div>
-          <Button
-            loading={change.pending === 'add'}
-            onClick={() =>
-              void change
-                .run('add', () => add.mutateAsync(path))
-                .then((done) => {
-                  if (done.ok) setAdded(done.value);
-                })
-            }
-          >
-            Add machine
-          </Button>
-        </div>
+        <form onSubmit={submit}>
+          <Stack>
+            <TextInput
+              label="Name"
+              description="Such as Lab PC 3 (RTX 4090)."
+              value={name}
+              onChange={setName}
+              width="lg"
+            />
+            <div>
+              <Button type="submit" loading={change.pending === 'add'}>
+                Add machine
+              </Button>
+            </div>
+          </Stack>
+        </form>
         {added !== null && (
           <>
             <ShownField label="Command">
@@ -70,7 +86,14 @@ export function OrgMachines({ org }: { org: string }) {
             </ShownField>
           </>
         )}
-        {change.error !== null && <ErrorBlock error={change.error} compact />}
+        {change.error !== null && (
+          <ErrorBlock
+            error={change.error}
+            compact
+            alert
+            heading="Couldn’t add the machine"
+          />
+        )}
       </Card>
       <Card>
         <SectionTitle>Machines</SectionTitle>
